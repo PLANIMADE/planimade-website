@@ -127,11 +127,26 @@ Im Admin unter **Spielbetrieb → FRONTLINERS** (nur für Inhaber):
   abschalten oder zurücksetzen; eigene anlegen. Vor dem Veröffentlichen wird alles
   nach den Regeln des Spiels geprüft (Fehler und Warnungen erscheinen über dem
   Formular).
+- **Events** (vierter Reiter bei den Challenges, ab Spielversion 0.7.3): eine
+  Reihe Challenges mit gemeinsamem Namen (Englisch/Deutsch, höchstens 40 Zeichen)
+  und festem Zeitraum – im Spiel im Reiter EVENTS mit „ENDS IN …“, alle geschafft =
+  5.000 XP Bonus. Ablauf: *Neues Event* (Name, Start, Ende) → *Challenge
+  hinzufügen* → *Event veröffentlichen* (mit allen seinen Challenges). Name und
+  Zeitraum stehen nur am Event und werden beim Veröffentlichen in jede seiner
+  Challenges geschrieben; Ids nach dem Muster `web-e-JJJJMMTT-kurzname`. Events
+  zählen zu den höchstens 60 Einträgen. Warnungen bei zeitlich überlappenden
+  Events (sie teilen sich im Spiel die Zähler – am besten nur ein Event zur Zeit)
+  und bei fehlendem deutschen Namen. Ein **laufendes** Event umzubenennen startet
+  es für alle Spieler neu (Fortschritt bei 0) – das geht nur mit Häkchen.
+  *Zurückziehen* nimmt das Event mit allen Challenges aus dem Spiel; wieder
+  veröffentlicht, kommen sie mit. Im Spiel eingebaute Events (aus dem Katalog)
+  lassen sich ändern, einzelne Challenges abschalten, und alles lässt sich
+  zurücksetzen.
 - **Season:** Name (EN/DE) ändern ohne Fortschrittsverlust; *Neue Season starten*
   setzt den Season-Fortschritt **aller Spieler** zurück (mit Bestätigung).
 - **Katalog & Schnittstelle:** Nach jedem Spiel-Update die `catalog.json` aus dem
   FRONTLINERS-Dashboard (Seite *INBOX* → *EXPORT FOR THE WEBSITE*) hier hochladen –
-  sie liefert die Auswahllisten. Bis dahin gilt der mitgelieferte Katalog (0.7.1).
+  sie liefert die Auswahllisten. Bis dahin gilt der mitgelieferte Katalog (0.7.3).
 - Das Spiel holt `https://planigames.com/frontliners/news.json` und
   `…/challenges.json` beim Start und alle 10 Minuten. Die Dateien liegen sicher in
   `data/` (werden beim Hochladen nie überschrieben, sind im Backup) und werden über

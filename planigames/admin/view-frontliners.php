@@ -31,8 +31,10 @@ const PG_FL_GRACE     = 93600;           // 26 Std.: Zeiten gelten in der Ortsze
    Grundwerte
    ===================================================================== */
 function pg_fl_periods(){ return ['daily' => 'Täglich', 'weekly' => 'Wöchentlich', 'season' => 'Season']; }
-function pg_fl_bonus(){ return ['daily' => 500, 'weekly' => 2500, 'season' => 10000]; }
-function pg_fl_reset_txt(){ return ['daily' => 'ab Mitternacht (Ortszeit)', 'weekly' => 'ab Montag 00:00 (Ortszeit)', 'season' => 'ab Season-Beginn']; }
+// dazu Events (ab Spielversion 0.7.3): eigene Zähler je Event, Name & Zeitraum gehören zum Event
+function pg_fl_all_periods(){ return pg_fl_periods() + ['event' => 'Events']; }
+function pg_fl_bonus(){ return ['daily' => 500, 'weekly' => 2500, 'season' => 10000, 'event' => 5000]; }
+function pg_fl_reset_txt(){ return ['daily' => 'ab Mitternacht (Ortszeit)', 'weekly' => 'ab Montag 00:00 (Ortszeit)', 'season' => 'ab Season-Beginn', 'event' => 'ab Event-Start (eigene Zähler je Event)']; }
 // Geschenke im Posteingang: Feld → [Katalog-Liste, Bezeichnung, Wort im Belohnungstext]
 function pg_fl_gift_fields(){
   return [
@@ -108,14 +110,25 @@ function pg_fl_icon_hints(){
 function pg_fl_store_load(){
   $s = pg_load_json(PG_FL_STORE);
   $s = is_array($s) ? $s : [];
-  $s += ['v' => 1, 'messages' => [], 'challenges' => [], 'season' => [], 'used' => [], 'pub' => []];
-  foreach (['messages', 'challenges', 'used', 'pub'] as $k) if (!is_array($s[$k])) $s[$k] = [];
+  $s += ['v' => 1, 'messages' => [], 'challenges' => [], 'events' => [], 'season' => [], 'used' => [], 'pub' => []];
+  foreach (['messages', 'challenges', 'events', 'used', 'pub'] as $k) if (!is_array($s[$k])) $s[$k] = [];
   $s['season'] = (is_array($s['season']) ? $s['season'] : []) + ['id' => '', 'name' => '', 'nameDe' => '', 'since' => 0, 'history' => []];
   if (!is_array($s['season']['history'])) $s['season']['history'] = [];
+  foreach ($s['challenges'] as $id => $it) {                               // ältere Einträge auf die aktuelle Form bringen (z. B. eventKey)
+    if (!is_array($it)) { unset($s['challenges'][$id]); continue; }
+    $src = is_array($it['data'] ?? null) ? $it['data'] : (is_array($it['live'] ?? null) ? $it['live'] : []);
+    $s['challenges'][$id]['data'] = pg_fl_chal_canon($src);
+    $s['challenges'][$id]['live'] = is_array($it['live'] ?? null) ? pg_fl_chal_canon($it['live']) : null;
+  }
+  foreach ($s['events'] as $k => $ev) {
+    if (!is_array($ev)) { unset($s['events'][$k]); continue; }
+    $s['events'][$k] = ['data' => pg_fl_event_canon($ev['data'] ?? []), 'live' => is_array($ev['live'] ?? null) ? pg_fl_event_canon($ev['live']) : null] + $ev
+                     + ['key' => (string) $k, 'catalog' => '', 'withdrawn' => false, 'created' => 0, 'updated' => 0, 'published' => 0, 'by' => ''];
+  }
   return $s;
 }
 function pg_fl_store_save($s){
-  foreach (['messages', 'challenges', 'used', 'pub'] as $k) if (!$s[$k]) $s[$k] = new stdClass();   // leere Objekte bleiben Objekte
+  foreach (['messages', 'challenges', 'events', 'used', 'pub'] as $k) if (!$s[$k]) $s[$k] = new stdClass();   // leere Objekte bleiben Objekte
   return pg_save_json(PG_FL_STORE, $s);
 }
 function pg_fl_lock(){ $h = @fopen(PG_FL_LOCK, 'c'); if ($h) flock($h, LOCK_EX); return $h; }
@@ -150,10 +163,19 @@ function pg_fl_catalog_norm($raw){
   $out['challengeIcons'] = [];
   foreach (is_array($raw['challengeIcons'] ?? null) ? $raw['challengeIcons'] : [] as $e) if (is_string($e) && pg_fl_id_ok($e)) $out['challengeIcons'][$e] = $e;
   $out['challengeIcons'] = array_values($out['challengeIcons']);
-  $out['challenges'] = [];
+  $out['challenges'] = []; $out['events'] = [];
   foreach (is_array($raw['challenges'] ?? null) ? $raw['challenges'] : [] as $e) {
-    if (!is_array($e) || !preg_match('/^[A-Za-z0-9_-]{1,64}$/', (string) ($e['id'] ?? '')) || !isset(pg_fl_periods()[$e['period'] ?? ''])) continue;
-    $out['challenges'][(string) $e['id']] = pg_fl_chal_from_array($e);
+    if (!is_array($e) || !preg_match('/^[A-Za-z0-9_-]{1,64}$/', (string) ($e['id'] ?? '')) || !isset(pg_fl_all_periods()[$e['period'] ?? ''])) continue;
+    $d = pg_fl_chal_from_array($e);
+    if ($d['period'] === 'event') {                                       // eingebaute Event-Challenges nach Event-Namen gruppieren
+      $n = substr($d['eventKey'], 4);
+      $st = pg_fl_date(is_scalar($e['start'] ?? null) ? $e['start'] : ''); $en = pg_fl_date(is_scalar($e['end'] ?? null) ? $e['end'] : '');
+      $de = $e['translations']['de']['event'] ?? '';
+      if (!isset($out['events'][$n])) $out['events'][$n] = ['name' => $n, 'nameDe' => pg_fl_line(is_scalar($de) ? $de : '', 200), 'start' => $st, 'end' => $en, 'ids' => [], 'mixed' => false];
+      elseif ([$out['events'][$n]['start'], $out['events'][$n]['end']] !== [$st, $en]) $out['events'][$n]['mixed'] = true;
+      $out['events'][$n]['ids'][] = (string) $e['id'];
+    }
+    $out['challenges'][(string) $e['id']] = $d;
   }
   return $out;
 }
@@ -292,24 +314,34 @@ function pg_fl_msg_state($it, $now){
    ===================================================================== */
 function pg_fl_chal_blank($period = 'daily'){
   return ['period' => $period, 'text' => '', 'de_text' => '', 'icon' => 'Skull', 'stat' => 'Kills', 'goal' => 10, 'xp' => 250, 'cash' => 0,
-          'camo' => '', 'title' => '', 'card' => '', 'vehicleCamo' => '', 'start' => '', 'end' => '', 'disabled' => false];
+          'camo' => '', 'title' => '', 'card' => '', 'vehicleCamo' => '', 'start' => '', 'end' => '', 'disabled' => false, 'eventKey' => ''];
 }
+// gespeicherte Challenge in die aktuelle Form bringen (fehlende Felder ergänzen, feste Reihenfolge)
+function pg_fl_chal_canon($d){ $b = pg_fl_chal_blank((string) ($d['period'] ?? 'daily')); return array_merge($b, array_intersect_key((array) $d, $b)); }
+// Name eines eingebauten Events (leer heißt im Spiel „EVENT“)
+function pg_fl_event_name($v){ $n = pg_fl_line(is_scalar($v) ? (string) $v : '', 200); return $n !== '' ? $n : 'EVENT'; }
 function pg_fl_chal_from_array($c){
   $d = pg_fl_chal_blank((string) ($c['period'] ?? 'daily'));
-  foreach (['text', 'icon', 'stat', 'camo', 'title', 'card', 'vehicleCamo'] as $k) $d[$k] = pg_fl_line($c[$k] ?? $d[$k], 300);
-  $d['de_text'] = pg_fl_line($c['translations']['de']['text'] ?? ($c['de_text'] ?? ''), 300);
-  foreach (['goal', 'xp', 'cash'] as $k) $d[$k] = pg_fl_num($c[$k] ?? $d[$k]);
-  $d['start'] = pg_fl_date($c['start'] ?? ''); $d['end'] = pg_fl_date($c['end'] ?? '');
+  foreach (['text', 'icon', 'stat', 'camo', 'title', 'card', 'vehicleCamo'] as $k) $d[$k] = pg_fl_line(is_scalar($c[$k] ?? null) ? $c[$k] : $d[$k], 300);
+  $de = $c['translations']['de']['text'] ?? ($c['de_text'] ?? '');
+  $d['de_text'] = pg_fl_line(is_scalar($de) ? $de : '', 300);
+  foreach (['goal', 'xp', 'cash'] as $k) $d[$k] = pg_fl_num(is_scalar($c[$k] ?? null) ? $c[$k] : $d[$k]);
+  $d['start'] = pg_fl_date(is_scalar($c['start'] ?? null) ? $c['start'] : ''); $d['end'] = pg_fl_date(is_scalar($c['end'] ?? null) ? $c['end'] : '');
   $d['disabled'] = !empty($c['disabled']);
+  if ($d['period'] === 'event') {                                          // Name & Zeitraum gehören zum Event (für alle seine Challenges gleich)
+    $d['eventKey'] = 'cat:' . pg_fl_event_name($c['event'] ?? '');
+    $d['start'] = ''; $d['end'] = '';
+  }
   return $d;
 }
-function pg_fl_chal_from_post($p, $period){
+function pg_fl_chal_from_post($p, $period, $eventKey = ''){
   $d = pg_fl_chal_blank($period);
   $d['text'] = pg_fl_line($p['text'] ?? '', 300); $d['de_text'] = pg_fl_line($p['de_text'] ?? '', 300);
   $d['icon'] = pg_fl_pick($p, 'icon'); $d['stat'] = pg_fl_line($p['stat'] ?? '', 64);
   foreach (['goal', 'xp', 'cash'] as $k) $d[$k] = pg_fl_num($p[$k] ?? 0);
   foreach (array_keys(pg_fl_reward_fields()) as $k) $d[$k] = pg_fl_pick($p, $k);
-  $d['start'] = pg_fl_date($p['start'] ?? ''); $d['end'] = pg_fl_date($p['end'] ?? '');
+  if ($period === 'event') $d['eventKey'] = (string) $eventKey;           // Start & Ende kommen vom Event
+  else { $d['start'] = pg_fl_date($p['start'] ?? ''); $d['end'] = pg_fl_date($p['end'] ?? ''); }
   return $d;
 }
 // Prüfung wie im Spiel → [Fehler je Feld, Warnungen]
@@ -317,7 +349,8 @@ function pg_fl_chal_check($id, $d, $cat, $builtin = null){
   $e = []; $w = [];
   $len = fn($s) => mb_strlen((string) $s);
   if (!preg_match('/^[A-Za-z0-9_-]{1,64}$/', $id)) $e['id'] = 'Id: nur A–Z, a–z, 0–9, _ und -, höchstens 64 Zeichen.';
-  if (!isset(pg_fl_periods()[$d['period']])) $e['period'] = 'Bitte eine Periode wählen (täglich, wöchentlich oder Season).';
+  if (!isset(pg_fl_all_periods()[$d['period']])) $e['period'] = 'Bitte eine Periode wählen (täglich, wöchentlich oder Season).';
+  elseif ($d['period'] === 'event' && $d['eventKey'] === '') $e['period'] = 'Diese Challenge gehört zu keinem Event.';
   if ($builtin && $d['period'] !== $builtin['period']) $e['period'] = 'Eine eingebaute Challenge bleibt in ihrer Periode – für eine andere: abschalten und eine eigene anlegen.';
   if (!empty($d['disabled'])) return [$e, $w];
   $stats = pg_fl_stats($cat);
@@ -351,12 +384,17 @@ function pg_fl_low_goal_ref($cat, $stat){
   foreach ($cat['challenges'] as $c) if ($c['period'] === 'weekly' && $c['stat'] === $stat) $ref = max($ref, (int) $c['goal']);
   return $ref ?: 10;
 }
-function pg_fl_chal_out($id, $d){
-  $o = ['id' => $id, 'period' => $d['period'], 'text' => $d['text'], 'icon' => $d['icon'], 'stat' => $d['stat'], 'goal' => (int) $d['goal'],
-        'xp' => (int) $d['xp'], 'cash' => (int) $d['cash']];
+function pg_fl_chal_out($id, $d, $ev = null){
+  $o = ['id' => $id, 'period' => $d['period']];
+  if ($d['period'] === 'event') $o['event'] = (string) ($ev['name'] ?? '');
+  $o += ['text' => $d['text'], 'icon' => $d['icon'], 'stat' => $d['stat'], 'goal' => (int) $d['goal'], 'xp' => (int) $d['xp'], 'cash' => (int) $d['cash']];
   foreach (array_keys(pg_fl_reward_fields()) as $k) $o[$k] = (string) $d[$k];
-  $o['start'] = $d['start']; $o['end'] = $d['end'];
-  if (trim($d['de_text']) !== '') $o['translations'] = ['de' => ['text' => $d['de_text']]];
+  $o['start'] = $ev ? (string) $ev['start'] : $d['start'];
+  $o['end'] = $ev ? (string) $ev['end'] : $d['end'];
+  $tr = [];
+  if (trim($d['de_text']) !== '') $tr['text'] = $d['de_text'];
+  if ($ev && trim((string) ($ev['nameDe'] ?? '')) !== '') $tr['event'] = $ev['nameDe'];
+  if ($tr) $o['translations'] = ['de' => $tr];
   return $o;
 }
 // Eingebaute Challenge: Zustand · eigene Challenge: wie Nachrichten
@@ -379,6 +417,198 @@ function pg_fl_state_chip($st){
 function pg_fl_dirty($it){ return is_array($it['live'] ?? null) && json_encode($it['data'] ?? null) !== json_encode($it['live']); }
 
 /* =====================================================================
+   Events (ab Spielversion 0.7.3): eine Reihe Challenges mit gemeinsamem Namen und festem Zeitraum.
+   Name (EN/DE), Start und Ende stehen nur am Event und werden beim Veröffentlichen in jede seiner
+   Challenges geschrieben – so tragen alle Challenges eines Events immer genau dieselben Werte.
+   Schlüssel: „ev-…“ = auf der Website angelegt · „cat:Name“ = im Spiel eingebaut (aus dem Katalog)
+   ===================================================================== */
+function pg_fl_event_blank(){ return ['name' => '', 'nameDe' => '', 'start' => '', 'end' => '']; }
+function pg_fl_event_canon($d){ $b = pg_fl_event_blank(); return array_merge($b, array_map(fn($v) => is_scalar($v) ? (string) $v : '', array_intersect_key((array) $d, $b))); }
+function pg_fl_event_from_post($p){
+  return ['name' => pg_fl_line($p['name'] ?? '', 200), 'nameDe' => pg_fl_line($p['de_name'] ?? ($p['nameDe'] ?? ''), 200),   // DE-Feld heißt de_name (Übersetzungshilfe)
+          'start' => pg_fl_date($p['start'] ?? ''), 'end' => pg_fl_date($p['end'] ?? '')];
+}
+function pg_fl_event_key_ok($k){ return (bool) preg_match('/^(ev-[a-z0-9-]{1,90}|cat:.{1,200})$/su', (string) $k); }
+// Vorgaben eines eingebauten Events (aus dem Katalog) – oder null
+function pg_fl_cat_event($cat, $key){
+  $key = (string) $key;
+  if (strncmp($key, 'cat:', 4) !== 0 || !isset($cat['events'][substr($key, 4)])) return null;
+  $c = $cat['events'][substr($key, 4)];
+  return ['name' => $c['name'], 'nameDe' => $c['nameDe'], 'start' => $c['start'], 'end' => $c['end']];
+}
+// Arbeitsstand eines Events (Formular & Liste) – oder null
+function pg_fl_event_data($store, $cat, $key){ return isset($store['events'][$key]) ? $store['events'][$key]['data'] : pg_fl_cat_event($cat, $key); }
+// was im Spiel gilt: veröffentlichter Stand – eingebaute ohne Änderung wie im Katalog – oder null
+function pg_fl_event_live($store, $cat, $key){
+  if (is_array($store['events'][$key]['live'] ?? null)) return $store['events'][$key]['live'];
+  return pg_fl_cat_event($cat, $key);
+}
+// Eingebautes Event auf der Website geändert – oder im Katalog uneinheitlich und hier vereinheitlicht?
+// Dann stehen alle seine eingebauten Challenges mit den Event-Werten in challenges.json.
+function pg_fl_cat_event_changed($store, $cat, $key){
+  $key = (string) $key;
+  $lv = $store['events'][$key]['live'] ?? null;
+  if (!is_array($lv) || strncmp($key, 'cat:', 4) !== 0) return false;
+  return $lv !== pg_fl_cat_event($cat, $key) || !empty($cat['events'][substr($key, 4)]['mixed']);
+}
+function pg_fl_event_new($key, $data, $catalogName = ''){
+  return ['key' => $key, 'catalog' => (string) $catalogName, 'data' => pg_fl_event_canon($data), 'live' => null, 'withdrawn' => false,
+          'created' => time(), 'updated' => time(), 'published' => 0, 'by' => pg_current_email()];
+}
+function pg_fl_new_event_key($store, $d){
+  $slug = trim(substr(pg_slugify($d['name']), 0, 40), '-');
+  if ($slug === '') $slug = 'event';
+  $date = pg_fl_ts($d['start']) ? date('Ymd', pg_fl_ts($d['start'])) : date('Ymd');
+  $base = 'ev-' . $date . '-' . $slug; $k = $base; $n = 2;
+  while (isset($store['events'][$k]) || isset($store['used'][$k])) $k = $base . '-' . $n++;
+  return $k;
+}
+// Datum für neue Event-Challenge-Ids (web-e-JJJJMMTT-…): Start des Events
+function pg_fl_ev_date($store, $cat, $key){ $d = pg_fl_event_data($store, $cat, $key); $t = $d ? pg_fl_ts($d['start']) : 0; return $t ? date('Ymd', $t) : null; }
+// Zustand: Entwurf / zurückgezogen / geplant / live / abgelaufen
+function pg_fl_event_state($live, $withdrawn, $now){
+  if (!is_array($live)) return $withdrawn ? 'withdrawn' : 'draft';
+  if (pg_fl_ts($live['start']) > $now) return 'planned';
+  if ($live['end'] !== '' && pg_fl_ts($live['end']) <= $now) return 'expired';
+  return 'live';
+}
+function pg_fl_event_running($live, $now){ return is_array($live) && pg_fl_event_state($live, false, $now) === 'live'; }
+// Zustand einer Challenge im Event: veröffentlichte eigene folgen dem Zeitraum des Events
+function pg_fl_chal_state_ev($it, $evLive, $now){
+  if (($it['kind'] ?? '') === 'custom' && is_array($it['live'] ?? null)) return pg_fl_event_state($evLive, false, $now);
+  return pg_fl_chal_state($it, $now);
+}
+function pg_fl_span($d){
+  $f = function ($v) { $t = pg_fl_ts($v); return $t ? date('d.m.Y H:i', $t) : '…'; };
+  return $f($d['start'] ?? '') . ' – ' . $f($d['end'] ?? '');
+}
+function pg_fl_span_short($d){
+  $s = pg_fl_ts($d['start'] ?? ''); $e = pg_fl_ts($d['end'] ?? '');
+  if (!$s && !$e) return 'ohne Zeitraum';
+  return ($s ? date('d.m.', $s) : '…') . '–' . ($e ? date('d.m.y', $e) : '…');
+}
+function pg_fl_left($sec){
+  $sec = max(0, (int) $sec); $d = intdiv($sec, 86400); $h = intdiv($sec % 86400, 3600);
+  return $d ? $d . ' T ' . $h . ' Std.' : ($h ? $h . ' Std.' : max(1, intdiv($sec, 60)) . ' Min.');
+}
+// Challenges eines Events: eingebaute (Katalog) + eigene → [id => ['it' => Eintrag|null, 'b' => eingebaut|null]]
+function pg_fl_event_chals($store, $cat, $key){
+  $out = [];
+  if (strncmp($key, 'cat:', 4) === 0) foreach ($cat['events'][substr($key, 4)]['ids'] ?? [] as $bid) $out[$bid] = ['it' => $store['challenges'][$bid] ?? null, 'b' => $cat['challenges'][$bid] ?? null];
+  foreach ($store['challenges'] as $id => $it)
+    if (($it['kind'] ?? '') === 'custom' && $it['data']['period'] === 'event' && $it['data']['eventKey'] === $key) $out[(string) $id] = ['it' => $it, 'b' => null];
+  return $out;
+}
+// Kommt eine eigene Challenge beim Veröffentlichen des Events mit? Einzeln zurückgezogene bleiben draußen,
+// zusammen mit dem Event zurückgezogene kommen mit ihm wieder.
+function pg_fl_ev_kept($it){
+  return is_array($it) && (empty($it['withdrawn']) || is_array($it['live'] ?? null) || !empty($it['withEvent']));
+}
+// Alle Events für die Liste: auf der Website angelegte + eingebaute (Katalog)
+function pg_fl_events_list($store, $cat, $now){
+  $out = [];
+  foreach ($store['events'] as $k => $ev) {
+    $isCat = $ev['catalog'] !== '';
+    $live = is_array($ev['live']) ? $ev['live'] : ($isCat ? pg_fl_cat_event($cat, (string) $k) : null);
+    $out[(string) $k] = ['key' => (string) $k, 'cat' => $isCat, 'data' => $ev['data'], 'live' => $live, 'withdrawn' => !empty($ev['withdrawn'])];
+  }
+  foreach ($cat['events'] as $n => $ce) {
+    $k = 'cat:' . $n;
+    if (isset($out[$k])) continue;
+    $d = pg_fl_cat_event($cat, $k);
+    $out[$k] = ['key' => $k, 'cat' => true, 'data' => $d, 'live' => $d, 'withdrawn' => false];
+  }
+  foreach ($store['challenges'] as $it)
+    if (($it['kind'] ?? '') === 'custom' && $it['data']['period'] === 'event' && ($k = (string) $it['data']['eventKey']) !== '' && !isset($out[$k]))
+      $out[$k] = ['key' => $k, 'cat' => strncmp($k, 'cat:', 4) === 0, 'gone' => true, 'live' => null, 'withdrawn' => true,
+                  'data' => pg_fl_event_canon(['name' => strncmp($k, 'cat:', 4) === 0 ? substr($k, 4) : ''])];
+  foreach ($out as $k => $x) {
+    $out[$k]['state'] = pg_fl_event_state($x['live'], $x['withdrawn'], $now);
+    $out[$k]['chals'] = pg_fl_event_chals($store, $cat, (string) $k);
+    $dirty = $x['data'] !== $x['live'];
+    foreach ($out[$k]['chals'] as $c) if ($c['it'] && ((!is_array($c['it']['live']) && empty($c['it']['withdrawn'])) || pg_fl_dirty($c['it']))) $dirty = true;
+    $out[$k]['dirty'] = $dirty;
+  }
+  $sk = fn($x) => [$x['state'] === 'expired' ? 1 : 0, pg_fl_ts($x['data']['start']) ?: PHP_INT_MAX, $x['data']['name']];
+  uasort($out, fn($a, $b) => $sk($a) <=> $sk($b));
+  return $out;
+}
+// Events, die im Spiel gelten (veröffentlicht oder eingebaut und nicht ganz abgeschaltet) – außer $except
+function pg_fl_events_effective($store, $cat, $except = ''){
+  $out = [];
+  foreach ($store['events'] as $k => $ev) if ((string) $k !== $except && is_array($ev['live'])) $out[(string) $k] = $ev['live'];
+  foreach ($cat['events'] as $n => $ce) {
+    $k = 'cat:' . $n;
+    if ($k === $except || isset($out[$k]) || isset($store['events'][$k]['live'])) continue;
+    foreach ($ce['ids'] as $bid) if (empty($store['challenges'][$bid]['live']['disabled'])) { $out[$k] = pg_fl_cat_event($cat, $k); break; }
+  }
+  return $out;
+}
+// Welche Events überschneiden sich zeitlich mit $d? → [key => Event]
+function pg_fl_event_overlaps($key, $d, $store, $cat){
+  $s = pg_fl_ts($d['start'] ?? ''); $e = ($d['end'] ?? '') !== '' ? pg_fl_ts($d['end']) : PHP_INT_MAX;
+  if (!$s) return [];
+  $hits = [];
+  foreach (pg_fl_events_effective($store, $cat, (string) $key) as $k => $o) {
+    $s2 = pg_fl_ts($o['start']); $e2 = $o['end'] !== '' ? pg_fl_ts($o['end']) : PHP_INT_MAX;
+    if ($s2 && $s < $e2 && $s2 < $e) $hits[$k] = $o;
+  }
+  return $hits;
+}
+// Prüfung eines Events → [Fehler je Feld, Warnungen]
+function pg_fl_event_check($key, $d, $store, $cat, $now = null){
+  $now = $now ?? time(); $e = []; $w = [];
+  $len = fn($v) => mb_strlen((string) $v);
+  if (trim($d['name']) === '') $e['name'] = 'Event-Name fehlt.';
+  elseif ($len($d['name']) > 40) $e['name'] = 'Event-Name: höchstens 40 Zeichen (jetzt ' . $len($d['name']) . ').';
+  if ($len($d['nameDe']) > 40) $e['nameDe'] = 'Deutscher Event-Name: höchstens 40 Zeichen (jetzt ' . $len($d['nameDe']) . ').';
+  foreach (['start' => 'Start', 'end' => 'Ende'] as $k => $l) {
+    if ($d[$k] === '') $e[$k] = $l . ' fehlt – bei Events immer Start und Ende setzen.';
+    elseif (!pg_fl_date_ok($d[$k])) $e[$k] = $l . ': bitte ein gültiges Datum mit Uhrzeit wählen.';
+  }
+  if (!isset($e['start']) && !isset($e['end']) && pg_fl_ts($d['end']) <= pg_fl_ts($d['start'])) $e['end'] = 'Das Ende muss nach dem Start liegen.';
+  if (!isset($e['name'])) {                                                  // gleicher Name = im Spiel dasselbe Event
+    $names = [];
+    foreach ($store['events'] as $k2 => $ev) {
+      if ((string) $k2 === (string) $key) continue;
+      $o = $ev['data'];
+      if ($o['end'] !== '' && pg_fl_ts($o['end']) < $now - PG_FL_GRACE) continue;     // längst vorbei → Name wieder frei
+      $names[] = $o['name'];
+    }
+    foreach ($cat['events'] as $n => $ce) if ('cat:' . $n !== (string) $key && !isset($store['events']['cat:' . $n])) $names[] = $n;
+    foreach ($names as $n) if (mb_strtolower(trim($n)) === mb_strtolower(trim($d['name']))) {
+      $e['name'] = 'Es gibt schon ein Event „' . $n . '“ – im Spiel gelten Challenges mit gleichem Event-Namen als ein Event. Bitte einen anderen Namen wählen.';
+      break;
+    }
+  }
+  if (trim($d['nameDe']) === '') $w[] = 'Event ohne deutschen Namen: Spieler mit deutscher Spielsprache sehen den englischen.';
+  if (!isset($e['start']) && !isset($e['end']))
+    foreach (pg_fl_event_overlaps($key, $d, $store, $cat) as $o)
+      $w[] = 'Überschneidet sich mit „' . $o['name'] . '“ (' . pg_fl_span($o) . '): Laufen zwei Events gleichzeitig, teilen sie sich die Zähler – und das Ende des einen setzt sie zurück.';
+  return [$e, $w];
+}
+// Sicherheitsprüfung vor dem Schreiben: Challenges mit gleichem Event-Namen tragen denselben Zeitraum und deutschen Namen – auch zusammen mit den eingebauten
+function pg_fl_events_doc_check($doc, $store, $cat){
+  $grp = []; $inDoc = [];
+  foreach ($doc['challenges'] as $c) {
+    $inDoc[$c['id']] = true;
+    if (($c['period'] ?? '') === 'event') $grp[$c['event']][] = json_encode([$c['start'], $c['end'], (string) ($c['translations']['de']['event'] ?? '')]);
+  }
+  foreach ($cat['events'] as $n => $ce) {
+    $lv = $store['events']['cat:' . $n]['live'] ?? null;
+    $changed = pg_fl_cat_event_changed($store, $cat, 'cat:' . $n);
+    foreach ($ce['ids'] as $bid) {
+      if (isset($inDoc[$bid])) continue;
+      if ($changed) return 'Event „' . $lv['name'] . '“: Die eingebaute Challenge ' . $bid . ' trägt noch den alten Namen oder Zeitraum. Bitte das Event öffnen und neu veröffentlichen.';
+      if (!$ce['mixed']) $grp[$n][] = json_encode([$ce['start'], $ce['end'], $ce['nameDe']]);
+    }
+  }
+  foreach ($grp as $n => $rows) if (count(array_unique($rows)) > 1)
+    return 'Event „' . $n . '“: Challenges mit unterschiedlichem Zeitraum oder deutschem Namen. Bitte das Event öffnen und neu veröffentlichen.';
+  return '';
+}
+
+/* =====================================================================
    Öffentliche Dateien bauen & schreiben
    ===================================================================== */
 function pg_fl_news_doc($store, $now, &$info = null){
@@ -396,23 +626,27 @@ function pg_fl_news_doc($store, $now, &$info = null){
   return ['game' => 'FRONTLINERS', 'updated' => date('Y-m-d\TH:i:s', $now), 'messages' => array_map(fn($r) => pg_fl_msg_out($r[0], $r[1]), $rows)];
 }
 function pg_fl_chal_doc($store, $cat, $now){
-  $order = ['daily' => 0, 'weekly' => 1, 'season' => 2];
+  $order = ['daily' => 0, 'weekly' => 1, 'season' => 2, 'event' => 3];
   $bOrder = array_flip(array_keys($cat['challenges']));
   $rows = [];
   foreach ($store['challenges'] as $id => $it) {
     $d = $it['live'] ?? null;
     if (!is_array($d)) continue;
     $isB = ($it['kind'] ?? '') === 'builtin';
-    if (!$isB && $d['end'] !== '' && pg_fl_ts($d['end']) < $now - PG_FL_GRACE) continue;   // abgelaufen – darf fehlen
-    $rows[] = [$order[$d['period']] ?? 3, $isB ? 0 : 1, $bOrder[$id] ?? 999, (int) ($it['created'] ?? 0), (string) $id, $d, $isB];
+    $off = $isB && !empty($d['disabled']);
+    $ev = (!$off && $d['period'] === 'event') ? pg_fl_event_live($store, $cat, $d['eventKey']) : null;
+    if (!$off && $d['period'] === 'event' && !$ev) continue;                 // Event nicht (mehr) veröffentlicht → nicht ausliefern
+    $end = $ev ? $ev['end'] : $d['end'];
+    if (!$isB && $end !== '' && pg_fl_ts($end) < $now - PG_FL_GRACE) continue;   // abgelaufen – darf fehlen
+    $rows[] = [$order[$d['period']] ?? 4, $ev ? pg_fl_ts($ev['start']) : 0, $ev ? $ev['name'] : '', $isB ? 0 : 1, $bOrder[$id] ?? 999, (int) ($it['created'] ?? 0), (string) $id, $d, $isB, $ev];
   }
-  usort($rows, fn($a, $b) => [$a[0], $a[1], $a[2], $a[3], $a[4]] <=> [$b[0], $b[1], $b[2], $b[3], $b[4]]);
+  usort($rows, fn($a, $b) => array_slice($a, 0, 7) <=> array_slice($b, 0, 7));
   $doc = ['game' => 'FRONTLINERS', 'updated' => date('Y-m-d\TH:i:s', $now)];
   $s = $store['season'];
   if ($s['id'] !== '') $doc['season'] = $s['id'];
   if (trim($s['name']) !== '') $doc['seasonName'] = $s['name'];
   if (trim($s['nameDe']) !== '') $doc['translations'] = ['de' => ['seasonName' => $s['nameDe']]];
-  $doc['challenges'] = array_map(fn($r) => ($r[6] && !empty($r[5]['disabled'])) ? ['id' => $r[4], 'disabled' => true] : pg_fl_chal_out($r[4], $r[5]), $rows);
+  $doc['challenges'] = array_map(fn($r) => ($r[8] && !empty($r[7]['disabled'])) ? ['id' => $r[6], 'disabled' => true] : pg_fl_chal_out($r[6], $r[7], $r[9]), $rows);
   return $doc;
 }
 // Ganze Datei atomar schreiben (erst temporär, dann umbenennen) → [ok, Bytes | Meldung]
@@ -441,6 +675,7 @@ function pg_fl_publish(&$store, $what, $now = null){
   $doc = pg_fl_chal_doc($store, pg_fl_catalog(), $now);
   if (count($doc['challenges']) > PG_FL_MAX_CHAL)
     return [false, 'Es wären ' . count($doc['challenges']) . ' Einträge in challenges.json – das Spiel liest höchstens ' . PG_FL_MAX_CHAL . '. Bitte zuerst Challenges zurückziehen oder Änderungen zurücksetzen.', []];
+  if (($why = pg_fl_events_doc_check($doc, $store, pg_fl_catalog())) !== '') return [false, $why, []];
   [$ok, $r] = pg_fl_write(PG_FL_CHAL, $doc);
   if ($ok) $store['pub']['challenges'] = ['at' => $now, 'by' => pg_current_email(), 'n' => count($doc['challenges']), 'bytes' => $r];
   return [$ok, $ok ? '' : $r, []];
@@ -459,10 +694,10 @@ function pg_fl_heal(){
   pg_fl_unlock($lock);
 }
 // Neue, nie zuvor benutzte Id: web-JJJJMMTT-kurzname (Challenges: web-d-/web-w-/web-s-…)
-function pg_fl_new_id($store, $prefix, $text){
+function pg_fl_new_id($store, $prefix, $text, $date = null){
   $slug = trim(substr(pg_slugify($text), 0, 32), '-');
   if ($slug === '') $slug = 'eintrag';
-  $base = $prefix . date('Ymd') . '-' . $slug; $id = $base; $n = 2;
+  $base = $prefix . ($date ?: date('Ymd')) . '-' . $slug; $id = $base; $n = 2;
   $cat = pg_fl_catalog();
   while (isset($store['used'][$id]) || isset($store['messages'][$id]) || isset($store['challenges'][$id]) || isset($cat['challenges'][$id])) $id = $base . '-' . $n++;
   return substr($id, 0, 64);
@@ -498,6 +733,7 @@ function pg_fl_post(){
     $store = pg_fl_store_load(); $cat = pg_fl_catalog(); $now = time();
     if ($kind === 'msg') $back = pg_fl_post_msg($store, $cat, $now, $do);
     elseif ($kind === 'chal') $back = pg_fl_post_chal($store, $cat, $now, $do);
+    elseif ($kind === 'event') $back = pg_fl_post_event($store, $cat, $now, $do);
     elseif ($kind === 'season') $back = pg_fl_post_season($store, $now, $do);
     elseif ($kind === 'catalog') $back = pg_fl_post_catalog($store, $do);
   } finally { pg_fl_unlock($lock); }
@@ -579,8 +815,14 @@ function pg_fl_post_chal(&$store, $cat, $now, $do){
   $builtin = $id !== '' ? ($cat['challenges'][$id] ?? null) : null;
   $isB = $builtin !== null || (($it['kind'] ?? '') === 'builtin');
   $period = $builtin['period'] ?? ($it['data']['period'] ?? (string) ($_POST['period'] ?? 'daily'));
-  if (!isset(pg_fl_periods()[$period])) $period = 'daily';
-  $base = 'index.php?view=frontliners&tab=challenges&period=' . $period;
+  if (!isset(pg_fl_all_periods()[$period])) $period = 'daily';
+  // Event-Challenges: Event aus dem Katalog bzw. dem Eintrag – bei neuen aus dem Formular
+  $evKey = $period === 'event' ? (string) ($builtin['eventKey'] ?? ($it['data']['eventKey'] ?? ($_POST['ev'] ?? ''))) : '';
+  if ($period === 'event' && (!pg_fl_event_key_ok($evKey) || pg_fl_event_data($store, $cat, $evKey) === null)) {
+    pg_fl_flash('err', 'Das Event dieser Challenge gibt es nicht (mehr).');
+    return 'index.php?view=frontliners&tab=challenges&period=event';
+  }
+  $base = 'index.php?view=frontliners&tab=challenges&period=' . $period . ($evKey !== '' ? '&ev=' . rawurlencode($evKey) : '');
   $here = $base . '&chal=' . rawurlencode($id);
   if ($id !== '' && !$it && !$builtin) { pg_fl_flash('err', 'Diese Challenge gibt es nicht (mehr).'); return $base; }
   $label = fn($d) => '„' . mb_strimwidth((string) ($d['text'] ?? $id), 0, 50, '…') . '“';
@@ -589,8 +831,13 @@ function pg_fl_post_chal(&$store, $cat, $now, $do){
   if ($isB && in_array($do, ['disable', 'enable', 'reset'], true)) {
     $prev = $store;
     $orig = $builtin ?? ($it['data'] ?? pg_fl_chal_blank($period));
-    if ($do === 'reset') unset($store['challenges'][$id]);
-    elseif ($do === 'disable') {
+    if ($do === 'reset') {
+      // eingebautes Event mit geändertem Namen/Zeitraum: Challenge-Werte zurück aufs Original, Event-Werte bleiben (sonst liefe sie als eigenes Event)
+      if ($builtin && $evKey !== '' && pg_fl_cat_event_changed($store, $cat, $evKey)) {
+        $store['challenges'][$id] = pg_fl_item_new($id, $builtin, 'builtin');
+        $store['challenges'][$id]['live'] = $builtin; $store['challenges'][$id]['published'] = $now;
+      } else unset($store['challenges'][$id]);
+    } elseif ($do === 'disable') {
       $d = ($it['data'] ?? $orig); $d['disabled'] = true;
       $store['challenges'][$id] = ($it ?? pg_fl_item_new($id, $d, 'builtin'));
       $store['challenges'][$id]['kind'] = 'builtin'; $store['challenges'][$id]['data'] = $d; $store['challenges'][$id]['live'] = $d;
@@ -598,7 +845,11 @@ function pg_fl_post_chal(&$store, $cat, $now, $do){
     } else {                                                               // einschalten: eigene Änderung behalten, sonst Original
       $d = $it['data'] ?? $orig; $d['disabled'] = false;
       $same = $builtin && json_encode($d) === json_encode(array_merge($builtin, ['disabled' => false]));
-      if ($same || !$it) unset($store['challenges'][$id]);
+      $carry = $builtin && $evKey !== '' && pg_fl_cat_event_changed($store, $cat, $evKey);   // geändertes eingebautes Event: Event-Werte mitgeben
+      if (($same || !$it) && $carry) {
+        $store['challenges'][$id] = pg_fl_item_new($id, $builtin, 'builtin');
+        $store['challenges'][$id]['live'] = $builtin; $store['challenges'][$id]['published'] = $now;
+      } elseif ($same || !$it) unset($store['challenges'][$id]);
       else {
         [$errE] = pg_fl_chal_check($id, $d, $cat, $builtin);              // fehlerhafte Änderung nie ungeprüft veröffentlichen
         $store['challenges'][$id]['data'] = $d; $store['challenges'][$id]['live'] = $errE ? null : $d;
@@ -606,7 +857,7 @@ function pg_fl_post_chal(&$store, $cat, $now, $do){
         $draftNote = $errE ? ' Deine Änderung daran hat noch Fehler und bleibt Entwurf – im Spiel gilt das Original.' : '';
       }
     }
-    $hadLive = is_array($prev['challenges'][$id]['live'] ?? null);
+    $hadLive = is_array($prev['challenges'][$id]['live'] ?? null) || isset($store['challenges'][$id]['live']);
     if ($do !== 'reset' || $hadLive) {
       [$ok, $msg] = pg_fl_publish($store, 'challenges', $now);
       if (!$ok) { $store = $prev; pg_fl_flash('err', 'Nicht geändert: ' . $msg); return $here; }
@@ -617,23 +868,23 @@ function pg_fl_post_chal(&$store, $cat, $now, $do){
     pg_fl_flash('ok', 'Challenge ' . $id . ' ' . $txt . '.' . (($do !== 'reset' || $hadLive) ? ' Im Spiel beim nächsten Abruf (spätestens nach 10 Minuten).' : '') . ($draftNote ?? ''));
     return $here;
   }
-  // ---- Kopie als eigene Challenge (auch von eingebauten: so „verschiebt“ man sie in eine andere Periode) ----
+  // ---- Kopie als eigene Challenge (eingebaute: so „verschiebt“ man sie in eine andere Periode; Event-Challenges bleiben im Event) ----
   if ($do === 'duplicate' && ($it || $builtin)) {
     $src = $it['data'] ?? $builtin; $src['disabled'] = false;
-    $np = isset(pg_fl_periods()[$_POST['to_period'] ?? '']) ? (string) $_POST['to_period'] : $src['period'];
-    $src['period'] = $np;
-    $nid = pg_fl_new_id($store, 'web-' . $np[0] . '-', $src['text'] !== '' ? $src['text'] : 'challenge');
+    if ($period === 'event') $np = 'event';
+    else { $np = isset(pg_fl_periods()[$_POST['to_period'] ?? '']) ? (string) $_POST['to_period'] : $src['period']; $src['period'] = $np; }
+    $nid = pg_fl_new_id($store, 'web-' . $np[0] . '-', $src['text'] !== '' ? $src['text'] : 'challenge', $np === 'event' ? pg_fl_ev_date($store, $cat, $evKey) : null);
     $store['challenges'][$nid] = pg_fl_item_new($nid, $src, 'custom'); $store['used'][$nid] = $now;
     if (!pg_fl_save_or_fail($store, $here)) return $here;
     pg_fl_flash('ok', 'Als eigene Challenge kopiert (Entwurf) – neue Id: ' . $nid . ($isB ? '. Tipp: Das Original ggf. abschalten.' : ''));
-    return 'index.php?view=frontliners&tab=challenges&period=' . $np . '&chal=' . rawurlencode($nid);
+    return 'index.php?view=frontliners&tab=challenges&period=' . $np . ($np === 'event' ? '&ev=' . rawurlencode($evKey) : '') . '&chal=' . rawurlencode($nid);
   }
   // ---- eigene: zurückziehen / löschen ----
   if (!$isB && $it && ($do === 'withdraw' || $do === 'delete')) {
     $wasLive = is_array($it['live'] ?? null);
     $prev = $store;
     if ($do === 'delete') unset($store['challenges'][$id]);
-    else { $store['challenges'][$id]['live'] = null; $store['challenges'][$id]['withdrawn'] = true; $store['challenges'][$id]['withdrawnAt'] = $now; }
+    else { $store['challenges'][$id]['live'] = null; $store['challenges'][$id]['withdrawn'] = true; $store['challenges'][$id]['withdrawnAt'] = $now; unset($store['challenges'][$id]['withEvent']); }
     if ($wasLive) {
       [$ok, $msg] = pg_fl_publish($store, 'challenges', $now);
       if (!$ok) { $store = $prev; pg_fl_flash('err', 'Nicht geändert: ' . $msg); return $here; }
@@ -647,43 +898,170 @@ function pg_fl_post_chal(&$store, $cat, $now, $do){
 
   // ---- speichern / veröffentlichen ----
   $live = is_array($it['live'] ?? null);
-  if (!$isB && !$live && isset(pg_fl_periods()[$_POST['period'] ?? ''])) $period = (string) $_POST['period'];   // eigene: Periode nur vor dem ersten Veröffentlichen wählbar
-  $d = pg_fl_chal_from_post($_POST, $period);
+  if (!$isB && !$live && $period !== 'event' && isset(pg_fl_periods()[$_POST['period'] ?? ''])) $period = (string) $_POST['period'];   // eigene: Periode nur vor dem ersten Veröffentlichen wählbar
+  $d = pg_fl_chal_from_post($_POST, $period, $evKey);
+  $evDate = $period === 'event' ? pg_fl_ev_date($store, $cat, $evKey) : null;
   if ($id === '') {
-    $id = pg_fl_new_id($store, 'web-' . $period[0] . '-', $d['text'] !== '' ? $d['text'] : 'challenge');
+    $id = pg_fl_new_id($store, 'web-' . $period[0] . '-', $d['text'] !== '' ? $d['text'] : 'challenge', $evDate);
     $store['challenges'][$id] = pg_fl_item_new($id, $d, 'custom'); $store['used'][$id] = $now;
   } elseif (!$it) {
     $store['challenges'][$id] = pg_fl_item_new($id, $d, 'builtin');
   }
-  elseif (!$isB && !$live && empty($it['published']) && ($it['data']['period'] ?? '') !== $period) {
+  elseif (!$isB && !$live && $period !== 'event' && empty($it['published']) && ($it['data']['period'] ?? '') !== $period) {
     $nid = pg_fl_new_id($store, 'web-' . $period[0] . '-', $d['text'] !== '' ? $d['text'] : 'challenge');   // Id passt zur neuen Periode (alte bleibt gesperrt)
     $store['challenges'][$nid] = $store['challenges'][$id]; $store['challenges'][$nid]['id'] = $nid; unset($store['challenges'][$id]);
     $store['used'][$nid] = $now; $id = $nid;
   }
   $store['challenges'][$id]['data'] = $d; $store['challenges'][$id]['updated'] = $now;
-  $here = 'index.php?view=frontliners&tab=challenges&period=' . $period . '&chal=' . rawurlencode($id);
+  $here = 'index.php?view=frontliners&tab=challenges&period=' . $period . ($evKey !== '' ? '&ev=' . rawurlencode($evKey) : '') . '&chal=' . rawurlencode($id);
   if ($do === 'draft') {
     if (!pg_fl_save_or_fail($store, $here)) return $here;
     pg_fl_flash('ok', 'Entwurf gespeichert – im Spiel ändert sich nichts.' . ($live ? ' Dort gilt weiter der veröffentlichte Stand.' : ($isB ? ' Dort gilt weiter das Original.' : '')));
     return $here;
   }
   [$err, $warn] = pg_fl_chal_check($id, $d, $cat, $builtin);
+  // eigenes Event noch nicht (mehr) veröffentlicht → wird mit veröffentlicht; vorher prüfen
+  $evPub = $period === 'event' && isset($store['events'][$evKey]) && $store['events'][$evKey]['catalog'] === '' && !is_array($store['events'][$evKey]['live']);
+  if ($evPub) {
+    [$ee, $ew] = pg_fl_event_check($evKey, $store['events'][$evKey]['data'], $store, $cat, $now);
+    foreach ($ee as $f => $m) $err['ev-' . $f] = 'Event: ' . $m;
+    $warn = array_merge($warn, $ew);
+  }
   if ($err) {
     pg_fl_save_or_fail($store, $here);
     pg_fl_flash('err', 'Nicht veröffentlicht – bitte zuerst korrigieren (als Entwurf gespeichert):', $err, $warn);
     return $here;
   }
   $prev = $store;
-  $store['challenges'][$id]['live'] = $d; $store['challenges'][$id]['withdrawn'] = false;
+  $store['challenges'][$id]['live'] = $d; $store['challenges'][$id]['withdrawn'] = false; unset($store['challenges'][$id]['withEvent']);
   $store['challenges'][$id]['published'] = $now; $store['challenges'][$id]['by'] = pg_current_email();
+  if ($evPub) {
+    $store['events'][$evKey]['live'] = $store['events'][$evKey]['data']; $store['events'][$evKey]['withdrawn'] = false;
+    $store['events'][$evKey]['published'] = $now; $store['events'][$evKey]['by'] = pg_current_email();
+  }
   $same = $isB && $builtin && json_encode($d) === json_encode($builtin);
+  // eingebautes Event mit geändertem Namen/Zeitraum: die Änderung muss bleiben, auch wenn die Challenge selbst dem Original gleicht
+  if ($same && $period === 'event' && pg_fl_cat_event_changed($store, $cat, $evKey)) $same = false;
   if ($same) unset($store['challenges'][$id]);                               // identisch mit dem Original → keine Änderung nötig
   [$ok, $msg] = pg_fl_publish($store, 'challenges', $now);
   if (!$ok) { $prev['challenges'][$id]['data'] = $d; pg_fl_store_save($prev); pg_fl_flash('err', 'Nicht veröffentlicht: ' . $msg . ' (als Entwurf gespeichert)'); return $here; }
   if (!pg_fl_save_or_fail($store, $here)) return $here;
   pg_log_activity('FRONTLINERS: Challenge veröffentlicht', $id . ' ' . $label($d));
-  pg_fl_flash('ok', $same ? 'Keine Abweichung vom Original – im Spiel gilt das Original.' : 'Veröffentlicht – im Spiel beim nächsten Start oder spätestens nach 10 Minuten.', [], $warn);
+  pg_fl_flash('ok', ($same ? 'Keine Abweichung vom Original – im Spiel gilt das Original.' : 'Veröffentlicht – im Spiel beim nächsten Start oder spätestens nach 10 Minuten.')
+    . ($evPub ? ' Das Event „' . $store['events'][$evKey]['data']['name'] . '“ wurde dabei mit veröffentlicht.' : ''), [], $warn);
   return $here;
+}
+
+// Events: anlegen, speichern, veröffentlichen (mit allen Challenges), zurückziehen, löschen, eingebaute zurücksetzen
+function pg_fl_post_event(&$store, $cat, $now, $do){
+  $base = 'index.php?view=frontliners&tab=challenges&period=event';
+  $key = (string) ($_POST['ev'] ?? '');
+  if ($key !== '' && !pg_fl_event_key_ok($key)) { pg_fl_flash('err', 'Unbekanntes Event.'); return $base; }
+  $catEv = $key !== '' ? pg_fl_cat_event($cat, $key) : null;
+  $ev = $key !== '' ? ($store['events'][$key] ?? null) : null;
+  if ($key !== '' && !$ev && !$catEv) {
+    $gone = pg_fl_event_chals($store, $cat, $key);                        // Event fehlt im Katalog – nur seine eigenen Challenges löschen
+    if ($do !== 'delete' || !$gone) { pg_fl_flash('err', 'Dieses Event gibt es nicht (mehr).'); return $base; }
+    $prev = $store;
+    foreach ($gone as $cid => $c) unset($store['challenges'][$cid]);     // die Ids bleiben gesperrt („used“)
+    [$ok, $msg] = pg_fl_publish($store, 'challenges', $now);
+    if (!$ok) { $store = $prev; pg_fl_flash('err', 'Nicht geändert: ' . $msg); return $base; }
+    if (!pg_fl_save_or_fail($store, $base)) return $base;
+    pg_log_activity('FRONTLINERS: Challenges eines entfernten Events gelöscht', '„' . mb_strimwidth(substr($key, 4), 0, 50, '…') . '“ (' . count($gone) . ')');
+    pg_fl_flash('ok', count($gone) . ' Challenge(s) gelöscht.');
+    return $base;
+  }
+  $here = fn($k) => $base . '&ev=' . rawurlencode($k);
+  $isCat = $catEv !== null || ($ev && $ev['catalog'] !== '');
+  $prevLive = $key !== '' ? pg_fl_event_live($store, $cat, $key) : null;
+  $chals = $key !== '' ? pg_fl_event_chals($store, $cat, $key) : [];
+  $label = fn($d) => '„' . mb_strimwidth($d['name'] !== '' ? $d['name'] : 'Event', 0, 50, '…') . '“';
+  $kept = fn($c) => pg_fl_ev_kept($c['it']);                               // einzeln zurückgezogene bleiben draußen
+
+  if ($do === 'withdraw' || $do === 'delete') {                           // nur auf der Website angelegte Events
+    if (!$ev || $isCat) { pg_fl_flash('err', 'Ein im Spiel eingebautes Event lässt sich nur zurücksetzen.'); return $here($key); }
+    $wasLive = is_array($ev['live']);
+    foreach ($chals as $c) if ($c['it'] && is_array($c['it']['live'])) $wasLive = true;
+    $prev = $store;
+    foreach ($chals as $cid => $c) {
+      if (!$c['it']) continue;
+      if ($do === 'delete') unset($store['challenges'][$cid]);            // die Ids bleiben gesperrt („used“)
+      elseif (is_array($c['it']['live'])) { $store['challenges'][$cid]['live'] = null; $store['challenges'][$cid]['withdrawn'] = true; $store['challenges'][$cid]['withdrawnAt'] = $now; $store['challenges'][$cid]['withEvent'] = true; }
+    }
+    if ($do === 'delete') unset($store['events'][$key]);
+    else { $store['events'][$key]['live'] = null; $store['events'][$key]['withdrawn'] = true; }
+    if ($wasLive) {
+      [$ok, $msg] = pg_fl_publish($store, 'challenges', $now);
+      if (!$ok) { $store = $prev; pg_fl_flash('err', 'Nicht geändert: ' . $msg); return $here($key); }
+    }
+    if (!pg_fl_save_or_fail($store, $base)) return $here($key);
+    pg_log_activity($do === 'delete' ? 'FRONTLINERS: Event gelöscht' : 'FRONTLINERS: Event zurückgezogen', $label($ev['data']) . ' (' . count($chals) . ' Challenges)');
+    pg_fl_flash('ok', ($do === 'delete' ? 'Event gelöscht.' : 'Event zurückgezogen.') . ($wasLive ? ' Seine Challenges verschwinden beim nächsten Abruf (spätestens nach 10 Minuten) aus dem Spiel.' : ''));
+    return $do === 'delete' ? $base : $here($key);
+  }
+  if ($do === 'reset') {                                                  // eingebautes Event: alle Änderungen verwerfen
+    if (!$isCat) return $here($key);
+    $prev = $store;
+    unset($store['events'][$key]);
+    foreach ($chals as $cid => $c) if ($c['b'] && $c['it']) unset($store['challenges'][$cid]);
+    [$ok, $msg] = pg_fl_publish($store, 'challenges', $now);
+    if (!$ok) { $store = $prev; pg_fl_flash('err', 'Nicht geändert: ' . $msg); return $here($key); }
+    if (!pg_fl_save_or_fail($store, $here($key))) return $here($key);
+    pg_log_activity('FRONTLINERS: Event zurückgesetzt', $label($catEv ?? $ev['data']));
+    pg_fl_flash('ok', 'Event zurückgesetzt – im Spiel gilt wieder das eingebaute Event.');
+    return $here($key);
+  }
+  if ($do !== 'draft' && $do !== 'publish') return $base;
+
+  $d = pg_fl_event_from_post($_POST);
+  if ($key === '') { $key = pg_fl_new_event_key($store, $d); $store['events'][$key] = pg_fl_event_new($key, $d); $store['used'][$key] = $now; }
+  elseif (!$ev) $store['events'][$key] = pg_fl_event_new($key, $d, substr($key, 4));     // eingebautes Event übernehmen
+  $store['events'][$key]['data'] = $d; $store['events'][$key]['updated'] = $now;
+  if ($do === 'draft') {
+    if (!pg_fl_save_or_fail($store, $here($key))) return $here($key);
+    pg_fl_flash('ok', is_array($prevLive) ? 'Event gespeichert (Entwurf) – im Spiel gilt weiter der veröffentlichte Stand.'
+                                         : 'Event gespeichert (Entwurf). Jetzt Challenges hinzufügen und dann das Event veröffentlichen.');
+    return $here($key);
+  }
+  // ---- veröffentlichen: Event + alle seine Challenges ----
+  [$err, $warn] = pg_fl_event_check($key, $d, $store, $cat, $now);
+  if (pg_fl_event_running($prevLive, $now) && trim($d['name']) !== trim($prevLive['name']) && empty($_POST['confirm_rename']))
+    $err['confirm_rename'] = 'Das Event läuft gerade: Ein neuer Name startet es für alle Spieler neu (Fortschritt bei 0). Bitte das Häkchen setzen – oder den alten Namen behalten.';
+  foreach ($chals as $cid => $c) {
+    if (!$kept($c) || !empty($c['it']['data']['disabled'])) continue;
+    [$ce, $cw] = pg_fl_chal_check((string) $cid, $c['it']['data'], $cat, $c['b']);
+    $cl = 'Challenge „' . mb_strimwidth($c['it']['data']['text'] !== '' ? $c['it']['data']['text'] : (string) $cid, 0, 40, '…') . '“: ';
+    foreach ($ce as $f => $m) $err['c-' . $cid . '-' . $f] = $cl . $m;
+    foreach ($cw as $m) $warn[] = $cl . $m;                                  // z. B. ohne deutschen Text
+  }
+  if ($err) {
+    pg_fl_save_or_fail($store, $here($key));
+    pg_fl_flash('err', 'Event nicht veröffentlicht – bitte zuerst korrigieren (als Entwurf gespeichert):', $err, $warn);
+    return $here($key);
+  }
+  $prev = $store;
+  $store['events'][$key]['live'] = $d; $store['events'][$key]['withdrawn'] = false;
+  $store['events'][$key]['published'] = $now; $store['events'][$key]['by'] = pg_current_email();
+  $changedCat = $isCat && pg_fl_cat_event_changed($store, $cat, $key);
+  $n = 0;
+  foreach ($chals as $cid => $c) {
+    if ($c['it']) {
+      if (!$kept($c)) continue;
+      $store['challenges'][$cid]['live'] = $store['challenges'][$cid]['data']; $store['challenges'][$cid]['withdrawn'] = false; unset($store['challenges'][$cid]['withEvent']);
+      $store['challenges'][$cid]['published'] = $now; $store['challenges'][$cid]['by'] = pg_current_email(); $n++;
+    } elseif ($c['b'] && $changedCat) {                                   // eingebautes Event geändert: jede seiner Challenges trägt den neuen Namen/Zeitraum
+      $store['challenges'][$cid] = pg_fl_item_new((string) $cid, $c['b'], 'builtin');
+      $store['challenges'][$cid]['live'] = $c['b']; $store['challenges'][$cid]['published'] = $now; $n++;
+    }
+  }
+  [$ok, $msg] = pg_fl_publish($store, 'challenges', $now);
+  if (!$ok) { $prev['events'][$key]['data'] = $d; pg_fl_store_save($prev); pg_fl_flash('err', 'Nicht veröffentlicht: ' . $msg . ' (als Entwurf gespeichert)'); return $here($key); }
+  if (!pg_fl_save_or_fail($store, $here($key))) return $here($key);
+  pg_log_activity('FRONTLINERS: Event veröffentlicht', $label($d) . ' (' . $n . ' Challenges)');
+  $st = pg_fl_event_state($d, false, $now);
+  pg_fl_flash('ok', 'Event veröffentlicht' . ($n ? ' mit ' . $n . ' Challenge' . ($n === 1 ? '' : 's') : ' – noch ohne Challenges') . '. '
+    . ($st === 'planned' ? 'Im Spiel ab ' . pg_fl_when($d['start']) . '.' : 'Im Spiel beim nächsten Abruf (spätestens nach 10 Minuten).'), [], $warn);
+  return $here($key);
 }
 
 function pg_fl_post_season(&$store, $now, $do){
@@ -852,6 +1230,7 @@ function pg_fl_view($SCHEMA){
     elseif (in_array($st, ['live', 'planned'], true)) $cc['custom']++;
     if (in_array($st, ['b-draft', 'draft'], true) || pg_fl_dirty($it)) $cc['drafts']++;
   }
+  foreach ($store['events'] as $ev) if ((!is_array($ev['live']) && empty($ev['withdrawn']) && $ev['catalog'] === '') || (is_array($ev['live']) && $ev['data'] !== $ev['live'])) $cc['drafts']++;
 
   $GLOBALS['pg_crumb_group'] = 'Spielbetrieb';
   pg_view_head('FRONTLINERS');
@@ -997,7 +1376,7 @@ function pg_fl_msg_form($it, $id, $cat, $now, $fl){
         'SteamID64 (17 Ziffern), eine pro Zeile, höchstens 500. Hinweis: Die IDs stehen in der öffentlichen news.json – das Spiel prüft sie selbst.', $e('steamIds')) . '</div>'
      . '</div>';
   // ---- Zeitraum ----
-  echo '<h3 class="field-group">Zeitraum<span class="fg-hint">Ortszeit des Spielers: „18:00“ heißt für jeden Spieler 18:00 bei ihm zu Hause.</span></h3><div class="fl-grid">'
+  echo '<h3 class="field-group">Zeitraum<span class="fg-hint">Ortszeit des Spielers: „18:00“ heißt für jeden Spieler 18:00 bei ihm zu Hause.</span></h3><div class="fl-grid fl-when">'
      . pg_fl_field('Start', '<input type="datetime-local" name="start" value="' . pg_h($dt($d['start'])) . '" data-fl-in="start">', 'Leer = sofort.', $e('start'))
      . pg_fl_field('Ende', '<input type="datetime-local" name="end" value="' . pg_h($dt($d['end'])) . '" data-fl-in="end">', 'Leer = unbegrenzt.', $e('end'))
      . '</div>';
@@ -1025,18 +1404,21 @@ function pg_fl_msg_form($it, $id, $cat, $now, $fl){
 
 /* ---------------- Challenges ---------------- */
 function pg_fl_view_chal($store, $cat, $now, $fl){
-  $period = isset(pg_fl_periods()[$_GET['period'] ?? '']) ? $_GET['period'] : 'daily';
+  $period = isset(pg_fl_all_periods()[$_GET['period'] ?? '']) ? $_GET['period'] : 'daily';
   $sel = (string) ($_GET['chal'] ?? '');
   $isNew = $sel === 'new';
-  // Zählung je Periode
-  $per = ['daily' => 0, 'weekly' => 0, 'season' => 0];
-  foreach ($cat['challenges'] as $c) $per[$c['period']]++;
-  foreach ($store['challenges'] as $it) if (($it['kind'] ?? '') === 'custom' && isset($per[$it['data']['period'] ?? ''])) $per[$it['data']['period']]++;
+  // Zählung je Periode (bei Events: Anzahl der Events)
+  $per = ['daily' => 0, 'weekly' => 0, 'season' => 0, 'event' => 0];
+  foreach ($cat['challenges'] as $c) if ($c['period'] !== 'event') $per[$c['period']]++;
+  foreach ($store['challenges'] as $it) if (($it['kind'] ?? '') === 'custom' && isset($per[$it['data']['period']]) && $it['data']['period'] !== 'event') $per[$it['data']['period']]++;
+  $evList = pg_fl_events_list($store, $cat, $now);
+  $per['event'] = count($evList);
   $doc = pg_fl_chal_doc($store, $cat, $now);
   echo '<div class="fl-ctop"><div class="g-seg fl-per">';
-  foreach (pg_fl_periods() as $k => $l) echo '<a href="index.php?view=frontliners&amp;tab=challenges&amp;period=' . $k . '" class="' . ($k === $period ? 'on' : '') . '">' . $l . '<span class="n">' . $per[$k] . '</span></a>';
+  foreach (pg_fl_all_periods() as $k => $l) echo '<a href="index.php?view=frontliners&amp;tab=challenges&amp;period=' . $k . '" class="' . ($k === $period ? 'on' : '') . '">' . $l . '<span class="n">' . $per[$k] . '</span></a>';
   echo '</div><span class="fl-cinfo">' . pg_icon('server') . 'challenges.json: ' . count($doc['challenges']) . ' von ' . PG_FL_MAX_CHAL . ' Einträgen'
      . (is_file(PG_FL_CHAL) ? '' : ' · noch nicht veröffentlicht') . '</span></div>';
+  if ($period === 'event') { pg_fl_view_events($store, $cat, $now, $fl, $evList); return; }
 
   echo '<div class="gm fl-md ' . ($sel !== '' ? 'has-sel' : 'no-sel') . '">';
   echo '<aside class="ck-card gm-list fl-list"><div class="gm-list-h"><h2>' . pg_fl_periods()[$period] . '</h2>'
@@ -1070,7 +1452,7 @@ function pg_fl_view_chal($store, $cat, $now, $fl){
   echo '<section class="fl-ed">';
   $builtin = $cat['challenges'][$sel] ?? null;
   $it = $store['challenges'][$sel] ?? null;
-  if ($isNew || $builtin || $it) pg_fl_chal_form($sel, $it, $builtin, $isNew ? $period : null, $cat, $now, $fl);
+  if ($isNew || $builtin || $it) pg_fl_chal_form($sel, $it, $builtin, $isNew ? $period : null, $cat, $now, $fl, $store);
   else echo pg_gv_card('star', 'Challenges ändern, abschalten oder neu anlegen',
       '<div class="fl-howto"><ol><li><b>Eingebaute anpassen</b> – links eine wählen: Zahlen, Text oder Belohnung ändern, abschalten oder zurücksetzen.</li>'
       . '<li><b>Eigene anlegen</b> – mit „Neu“: Was zählt, Ziel, Belohnung, Zeitraum.</li>'
@@ -1079,13 +1461,19 @@ function pg_fl_view_chal($store, $cat, $now, $fl){
   echo '</section></div>';
 }
 
-function pg_fl_chal_form($id, $it, $builtin, $newPeriod, $cat, $now, $fl){
+function pg_fl_chal_form($id, $it, $builtin, $newPeriod, $cat, $now, $fl, $store = null, $newEv = ''){
   $isNew = $newPeriod !== null;
   $isB = $builtin !== null;
   $d = $it['data'] ?? ($builtin ?? pg_fl_chal_blank($newPeriod ?? 'daily'));
+  if ($isNew && $newPeriod === 'event') $d['eventKey'] = (string) $newEv;
   $period = $d['period'];
+  $isEv = $period === 'event';
+  $evKey = $isEv ? $d['eventKey'] : '';
+  $evD = ($isEv && $store !== null) ? pg_fl_event_data($store, $cat, $evKey) : null;
+  $evLive = ($isEv && $store !== null) ? pg_fl_event_live($store, $cat, $evKey) : null;
+  $evUrl = 'index.php?view=frontliners&amp;tab=challenges&amp;period=event&amp;ev=' . rawurlencode($evKey);
   $live = is_array($it['live'] ?? null);
-  $st = $it ? pg_fl_chal_state($it, $now) : ($isB ? 'b-orig' : 'draft');
+  $st = $it ? ($isEv ? pg_fl_chal_state_ev($it, $evLive, $now) : pg_fl_chal_state($it, $now)) : ($isB ? 'b-orig' : 'draft');
   [$lbl, $cls] = pg_fl_state_chip($st);
   $e = fn($k) => (string) ($fl['issues'][$k] ?? '');
   $dt = fn($v) => pg_fl_date_ok($v) && $v !== '' ? substr($v, 0, 16) : '';
@@ -1095,10 +1483,11 @@ function pg_fl_chal_form($id, $it, $builtin, $newPeriod, $cat, $now, $fl){
 
   echo '<form method="post" action="index.php?action=fl" class="ck-card fl-form" data-fl-form="chal" novalidate>'
      . '<input type="hidden" name="csrf" value="' . pg_h(pg_csrf()) . '"><input type="hidden" name="kind" value="chal"><input type="hidden" name="id" value="' . pg_h($isNew ? '' : $id) . '">'
-     . '<a class="fl-back" href="index.php?view=frontliners&amp;tab=challenges&amp;period=' . pg_h($period) . '">← Zurück zur Liste</a>';
+     . ($isNew && $isEv ? '<input type="hidden" name="period" value="event"><input type="hidden" name="ev" value="' . pg_h($evKey) . '">' : '')
+     . '<a class="fl-back" href="' . ($isEv ? $evUrl : 'index.php?view=frontliners&amp;tab=challenges&amp;period=' . pg_h($period)) . '">' . ($isEv ? '← Zum Event' : '← Zurück zur Liste') . '</a>';
   echo '<div class="fl-ed-h"><div class="fl-ed-t"><h2' . ($off ? ' class="fl-strike"' : '') . '>' . pg_h($title) . '</h2><div class="fl-ed-m">'
      . '<span class="chip ' . ($isNew ? 'st-dev' : $cls) . '"><i></i>' . ($isNew ? 'Neu' : $lbl) . '</span>'
-     . '<span class="chip st-ann">' . pg_fl_periods()[$period] . '</span>'
+     . '<span class="chip st-ann">' . ($isEv ? 'Event „' . pg_h(($evD['name'] ?? '') !== '' ? $evD['name'] : '?') . '“' : pg_fl_all_periods()[$period]) . '</span>'
      . ($it && pg_fl_dirty($it) ? '<span class="fl-dirty">● Änderungen noch nicht veröffentlicht</span>' : '')
      . ($live ? '<span class="fl-pubinfo">veröffentlicht ' . pg_h(date('d.m.Y H:i', (int) $it['published'])) . '</span>' : '') . '</div></div>'
      . '<span class="fl-idpill" title="Die Id ist der Speicher-Schlüssel für „erledigt“ – sie ändert sich nie.">' . pg_icon('lock') . ($isNew ? 'Id entsteht beim ersten Speichern' : '<code>' . pg_h($id) . '</code>') . '</span></div>';
@@ -1107,11 +1496,15 @@ function pg_fl_chal_form($id, $it, $builtin, $newPeriod, $cat, $now, $fl){
     $o = $builtin;
     echo '<div class="fl-orig">' . pg_icon('game') . '<span><b>Original im Spiel:</b> ' . pg_h($o['text']) . ' · ' . pg_h($o['stat']) . ' ' . number_format((int) $o['goal'], 0, ',', '.')
        . ' · ' . number_format((int) $o['xp'], 0, ',', '.') . ' XP' . ((int) $o['cash'] ? ' · ' . pg_fl_money($o['cash']) : '')
-       . (($rl = pg_fl_reward_line(['cash' => 0, 'xp' => 0] + $o, $cat, pg_fl_reward_fields())) !== '' ? ' · ' . pg_h($rl) : '') . ' · Icon ' . pg_h($o['icon']) . '</span></div>';
+       . (($rl = pg_fl_reward_line(['cash' => 0, 'xp' => 0] + $o, $cat, pg_fl_reward_fields())) !== '' ? ' · ' . pg_h($rl) : '') . ' · Icon ' . pg_h($o['icon'])
+       . ($isEv ? ' · Event „' . pg_h(substr($o['eventKey'], 4)) . '“' : '') . '</span></div>';
     if ($off) echo '<div class="fl-issues"><b class="w">' . pg_icon('alert') . 'Diese Challenge ist im Spiel abgeschaltet.</b><ul class="w"><li>Mit „Einschalten“ gilt sie wieder' . ($it && json_encode(array_merge($it['data'], ['disabled' => false])) !== json_encode($builtin) ? ' – mit deiner Änderung' : '') . '.</li></ul></div>';
   }
+  if ($isEv) echo '<div class="fl-orig fl-evbox">' . pg_icon('cal') . '<span><b>Event „' . pg_h(($evD['name'] ?? '') !== '' ? $evD['name'] : '(ohne Namen)') . '“</b>'
+     . (($evD['nameDe'] ?? '') !== '' ? ' / ' . pg_h($evD['nameDe']) : '') . ' · ' . pg_h(pg_fl_span($evLive ?? ($evD ?? pg_fl_event_blank())))
+     . '<br>Name, deutscher Name, Start und Ende kommen vom Event – für alle seine Challenges gleich. <a href="' . $evUrl . '">Event bearbeiten</a></span></div>';
   echo '<div class="fl-main">';
-  if (!$isB) {
+  if (!$isB && !$isEv) {
     $lockP = $live || !empty($it['published']);
     echo '<div class="fl-grid">' . pg_fl_field('Periode', $lockP
         ? '<input type="text" value="' . pg_h(pg_fl_periods()[$period]) . '" disabled><input type="hidden" name="period" value="' . pg_h($period) . '">'
@@ -1126,7 +1519,7 @@ function pg_fl_chal_form($id, $it, $builtin, $newPeriod, $cat, $now, $fl){
   echo '<h3 class="field-group">Aufgabe</h3><div class="fl-grid">';
   $so = ''; foreach ($stats as $k => $l) $so .= '<option value="' . pg_h($k) . '"' . ($k === $d['stat'] ? ' selected' : '') . '>' . pg_h($l) . '  ·  ' . pg_h($k) . '</option>';
   if ($d['stat'] !== '' && !isset($stats[$d['stat']])) $so .= '<option value="' . pg_h($d['stat']) . '" selected>' . pg_h($d['stat']) . ' (nicht im Katalog)</option>';
-  echo pg_fl_field('Was zählt?', '<select name="stat" data-fl-in="stat">' . $so . '</select>', 'Gezählt wird ' . pg_h(pg_fl_reset_txt()[$period]) . ' – für alle Challenges dieser Periode gemeinsam.', $e('stat'))
+  echo pg_fl_field('Was zählt?', '<select name="stat" data-fl-in="stat">' . $so . '</select>', 'Gezählt wird ' . pg_h(pg_fl_reset_txt()[$period]) . ' – für alle Challenges ' . ($isEv ? 'dieses Events' : 'dieser Periode') . ' gemeinsam.', $e('stat'))
      . pg_fl_field('Ziel', '<input type="number" name="goal" min="1" max="1000000000" value="' . (int) $d['goal'] . '" data-fl-in="goal">', '1 bis 1.000.000.000', $e('goal'));
   $io = '<option value="">— Icon wählen —</option>'; $known = false;
   foreach (pg_fl_icon_opts($cat) as $grp => $ics) { $io .= '<optgroup label="' . pg_h($grp) . '">'; foreach ($ics as $k => $l) { $s = $k === $d['icon']; $known = $known || $s; $io .= '<option value="' . pg_h($k) . '"' . ($s ? ' selected' : '') . '>' . pg_h($l) . '</option>'; } $io .= '</optgroup>'; }
@@ -1137,10 +1530,12 @@ function pg_fl_chal_form($id, $it, $builtin, $newPeriod, $cat, $now, $fl){
      . pg_fl_field('XP', '<input type="number" name="xp" min="0" max="1000000" value="' . (int) $d['xp'] . '" data-fl-in="xp">', '0 bis 1.000.000', $e('xp'))
      . pg_fl_field('Geld ($)', '<input type="number" name="cash" min="0" max="10000000" value="' . (int) $d['cash'] . '" data-fl-in="cash">', '0 bis 10.000.000', $e('cash'));
   foreach (pg_fl_reward_fields() as $k => [$list, $l]) echo pg_fl_field($l, pg_fl_select($k, $d[$k], pg_fl_cat_opts($cat, $list)), '', $e($k));
-  echo '</div><h3 class="field-group">Zeitraum<span class="fg-hint">Außerhalb dieser Zeit ist die Challenge im Spiel nicht zu sehen. Ortszeit des Spielers.</span></h3><div class="fl-grid">'
+  echo '</div>';
+  if (!$isEv) echo '<h3 class="field-group">Zeitraum<span class="fg-hint">Außerhalb dieser Zeit ist die Challenge im Spiel nicht zu sehen. Ortszeit des Spielers.</span></h3><div class="fl-grid fl-when">'
      . pg_fl_field('Start', '<input type="datetime-local" name="start" value="' . pg_h($dt($d['start'])) . '">', 'Leer = sofort.', $e('start'))
      . pg_fl_field('Ende', '<input type="datetime-local" name="end" value="' . pg_h($dt($d['end'])) . '">', 'Leer = unbegrenzt.', $e('end'))
-     . '</div></div>';
+     . '</div>';
+  echo '</div>';
   // ---- Aktionen ----
   echo '<div class="fl-foot"><div class="fl-foot-l">'
      . '<button class="btn btn-primary" type="submit" name="do" value="publish">' . pg_icon('send') . ($live && !$off ? 'Änderungen veröffentlichen' : 'Veröffentlichen') . '</button>'
@@ -1149,11 +1544,155 @@ function pg_fl_chal_form($id, $it, $builtin, $newPeriod, $cat, $now, $fl){
     echo ($off ? '<button class="btn btn-sm" type="submit" name="do" value="enable" formnovalidate>' . pg_icon('play') . 'Einschalten</button>'
                : '<button class="btn btn-sm" type="submit" name="do" value="disable" formnovalidate data-fl-confirm="Challenge ' . pg_h($id) . ' im Spiel abschalten?&#10;&#10;Sie verschwindet beim nächsten Abruf.">' . pg_icon('x') . 'Abschalten</button>')
        . ($it ? '<button class="btn btn-sm" type="submit" name="do" value="reset" formnovalidate data-fl-confirm="Alle Änderungen an ' . pg_h($id) . ' verwerfen?&#10;&#10;Im Spiel gilt dann wieder das Original.">' . pg_icon('undo') . 'Zurücksetzen</button>' : '')
-       . '<button class="btn btn-sm" type="submit" name="do" value="duplicate" formnovalidate title="Als eigene Challenge kopieren – z. B. um sie in eine andere Periode zu verschieben">' . pg_icon('copy') . 'Als eigene kopieren</button>';
+       . '<button class="btn btn-sm" type="submit" name="do" value="duplicate" formnovalidate title="' . ($isEv ? 'Als eigene Challenge im selben Event kopieren' : 'Als eigene Challenge kopieren – z. B. um sie in eine andere Periode zu verschieben') . '">' . pg_icon('copy') . 'Als eigene kopieren</button>';
   } elseif (!$isNew) {
     echo '<button class="btn btn-sm" type="submit" name="do" value="duplicate" formnovalidate>' . pg_icon('copy') . 'Duplizieren</button>'
        . ($live ? '<button class="btn btn-sm" type="submit" name="do" value="withdraw" formnovalidate data-fl-confirm="Challenge aus dem Spiel zurückziehen?&#10;&#10;Sie verschwindet beim nächsten Abruf.">' . pg_icon('undo') . 'Zurückziehen</button>' : '')
        . '<button class="btn-danger btn-sm" type="submit" name="do" value="delete" formnovalidate data-fl-confirm="Challenge endgültig löschen?' . ($live ? '&#10;&#10;Sie wird dabei auch aus dem Spiel genommen.' : '') . '&#10;Die Id wird nie wieder vergeben.">' . pg_icon('trash') . 'Löschen</button>';
+  }
+  echo '</div></div></form>';
+}
+
+/* ---------------- Events ---------------- */
+function pg_fl_view_events($store, $cat, $now, $fl, $list){
+  $selEv = (string) ($_GET['ev'] ?? ''); $selCh = (string) ($_GET['chal'] ?? '');
+  $chIt = ($selCh !== '' && $selCh !== 'new') ? ($store['challenges'][$selCh] ?? null) : null;
+  $chB = ($selCh !== '' && $selCh !== 'new') ? ($cat['challenges'][$selCh] ?? null) : null;
+  if ($chIt && $chIt['data']['period'] !== 'event') $chIt = null;
+  if ($chB && $chB['period'] !== 'event') $chB = null;
+  if ($selEv === '' && ($chIt || $chB)) $selEv = (string) ($chIt['data']['eventKey'] ?? ($chB['eventKey'] ?? ''));
+  $has = $selEv !== '' || $selCh !== '';
+  $url = fn($q) => 'index.php?view=frontliners&amp;tab=challenges&amp;period=event' . $q;
+  echo '<div class="gm fl-md ' . ($has ? 'has-sel' : 'no-sel') . '">';
+  echo '<aside class="ck-card gm-list fl-list"><div class="gm-list-h"><h2>Events</h2><span class="gm-n">' . count($list) . '</span>'
+     . '<a class="btn btn-primary btn-sm" href="' . $url('&amp;ev=new') . '">' . pg_icon('plus') . 'Neu</a></div>';
+  $row = function ($x) use ($selEv, $store, $cat, $url) {
+    [$lbl, $cls] = !empty($x['gone']) ? ['Nicht mehr im Spiel', 'st-paused'] : pg_fl_state_chip($x['state']);
+    $n = count($x['chals']);
+    $ov = in_array($x['state'], ['live', 'planned'], true) ? pg_fl_event_overlaps($x['key'], $x['live'] ?? $x['data'], $store, $cat) : [];
+    return '<li class="gm-row fl-row' . ($x['key'] === $selEv ? ' on' : '') . '"><a class="gm-row-a" href="' . $url('&amp;ev=' . rawurlencode($x['key'])) . '">'
+      . '<span class="fl-ico' . ($x['state'] === 'live' ? ' gift' : '') . '">' . pg_icon('cal') . '</span>'
+      . '<span class="gm-row-tx"><span class="gm-row-t">' . pg_h($x['data']['name'] !== '' ? $x['data']['name'] : '(ohne Namen)') . '</span>'
+      . '<span class="gm-row-m"><span class="chip ' . $cls . '"><i></i>' . $lbl . '</span>' . ($x['dirty'] ? '<span class="fl-dirty">● Entwurf</span>' : '')
+      . ($ov ? '<span class="fl-warnbadge" title="Überschneidet sich zeitlich mit einem anderen Event">' . pg_icon('alert') . 'Überschneidung</span>' : '')
+      . '<span class="fl-meta">' . pg_h(pg_fl_span_short($x['data']) . ' · ' . $n . ' Challenge' . ($n === 1 ? '' : 's')) . '</span></span></span></a></li>';
+  };
+  $web = array_filter($list, fn($x) => !$x['cat']); $ins = array_filter($list, fn($x) => $x['cat']);
+  echo '<ul class="gm-rows fl-rows">';
+  foreach ($web as $x) echo $row($x);
+  if (!$web) echo '<li class="gm-empty">Noch keine Events – mit „Neu“ anlegen.</li>';
+  echo '</ul>';
+  if ($ins) { echo '<p class="fl-sub">Im Spiel eingebaut</p><ul class="gm-rows fl-rows">'; foreach ($ins as $x) echo $row($x); echo '</ul>'; }
+  echo '<p class="gm-hint fl-filehint">' . pg_icon('star') . 'Alle Challenges eines Events geschafft: Bonus ' . number_format(pg_fl_bonus()['event'], 0, ',', '.') . ' XP · eigene Zähler ab Event-Start</p></aside>';
+  echo '<section class="fl-ed">';
+  $gone = !empty($list[$selEv]['gone']);
+  if ($gone) pg_fl_event_gone($selEv, $list[$selEv], $fl);
+  elseif ($selCh === 'new' && isset($list[$selEv])) pg_fl_chal_form('new', null, null, 'event', $cat, $now, $fl, $store, $selEv);
+  elseif ($chIt || $chB) pg_fl_chal_form($selCh, $chIt, $chB, null, $cat, $now, $fl, $store);
+  elseif ($selEv === 'new') pg_fl_event_form('', null, $store, $cat, $now, $fl);
+  elseif (isset($list[$selEv])) pg_fl_event_form($selEv, $list[$selEv], $store, $cat, $now, $fl);
+  else echo pg_gv_card('cal', 'Events: Challenges mit gemeinsamem Namen und Zeitraum',
+      '<div class="fl-howto"><ol><li><b>Event anlegen</b> – Name (Englisch &amp; Deutsch), Start und Ende.</li>'
+      . '<li><b>Challenges hinzufügen</b> – wie bei den anderen: Was zählt, Ziel, Belohnung. Name und Zeitraum kommen vom Event.</li>'
+      . '<li><b>Event veröffentlichen</b> – mit allen seinen Challenges. Im Spiel steht es im Reiter EVENTS mit „ENDS IN …“.</li></ol>'
+      . '<a class="btn btn-primary" href="' . $url('&amp;ev=new') . '">' . pg_icon('plus') . 'Neues Event</a>'
+      . '<p class="hint">Events zählen in eigenen Zählern ab ihrem Start. Laufen zwei Events gleichzeitig, teilen sie sich die Zähler – und das Ende des einen setzt sie zurück. Deshalb am besten immer nur ein Event zur Zeit. '
+      . 'Funktioniert ab Spielversion 0.7.3 – ältere Versionen lassen Events einfach weg.</p></div>');
+  echo '</section></div>';
+}
+
+// Event, das es nicht mehr gibt (fehlt im aktuellen Katalog) – seine eigenen Challenges laufen nicht mehr im Spiel
+function pg_fl_event_gone($key, $x, $fl){
+  $chals = $x['chals'] ?? [];
+  echo '<form method="post" action="index.php?action=fl" class="ck-card fl-form" data-fl-form="event" novalidate>'
+     . '<input type="hidden" name="csrf" value="' . pg_h(pg_csrf()) . '"><input type="hidden" name="kind" value="event"><input type="hidden" name="ev" value="' . pg_h($key) . '">'
+     . '<a class="fl-back" href="index.php?view=frontliners&amp;tab=challenges&amp;period=event">← Alle Events</a>'
+     . '<div class="fl-ed-h"><div class="fl-ed-t"><h2>' . pg_h($x['data']['name'] !== '' ? $x['data']['name'] : '(unbekanntes Event)') . '</h2><div class="fl-ed-m">'
+     . '<span class="chip st-paused"><i></i>Nicht mehr im Spiel</span></div></div></div>';
+  echo pg_fl_issues_box($fl);
+  echo '<div class="fl-season-note">' . pg_icon('alert') . '<span><b>Dieses Event gibt es im Spiel nicht mehr</b> – es fehlt im aktuellen Katalog. '
+     . 'Die ' . count($chals) . ' hier angelegte(n) Challenge(s) laufen deshalb nicht mehr im Spiel. Sie sind noch gespeichert und lassen sich hier löschen.</span></div>';
+  echo '<div class="fl-main"><h3 class="field-group">Challenges dieses Events</h3><ul class="gm-rows fl-rows fl-evchals">';
+  foreach ($chals as $cid => $c) {
+    $dd = $c['it']['data'] ?? [];
+    echo '<li class="gm-row fl-row"><span class="gm-row-a"><span class="fl-ico">' . pg_icon('star') . '</span><span class="gm-row-tx"><span class="gm-row-t">' . pg_h(($dd['text'] ?? '') !== '' ? $dd['text'] : (string) $cid) . '</span>'
+       . '<span class="gm-row-m"><span class="fl-meta">' . pg_h((string) $cid) . '</span></span></span></span></li>';
+  }
+  echo '</ul></div><div class="fl-foot"><div class="fl-foot-l"></div><div class="fl-foot-r">'
+     . '<button class="btn-danger btn-sm" type="submit" name="do" value="delete" formnovalidate data-fl-confirm="Die ' . count($chals) . ' Challenge(s) dieses Events endgültig löschen?&#10;Die Ids werden nie wieder vergeben.">' . pg_icon('trash') . 'Challenges löschen</button>'
+     . '</div></div></form>';
+}
+function pg_fl_event_form($key, $x, $store, $cat, $now, $fl){
+  $isNew = $key === '';
+  $d = $x['data'] ?? pg_fl_event_blank();
+  $live = $x['live'] ?? null;
+  $isCat = (bool) ($x['cat'] ?? false);
+  $st = $isNew ? 'draft' : $x['state'];
+  [$lbl, $cls] = pg_fl_state_chip($st);
+  $running = !$isNew && pg_fl_event_running($live, $now);
+  $e = fn($k) => (string) ($fl['issues'][$k] ?? '');
+  $dt = fn($v) => pg_fl_date_ok($v) && $v !== '' ? substr($v, 0, 16) : '';
+  $chals = $x['chals'] ?? [];
+  $n = 0; foreach ($chals as $c) if (pg_fl_ev_kept($c['it'])) $n++;
+  $ov = $isNew ? [] : pg_fl_event_overlaps($key, $d, $store, $cat);
+  $url = fn($q) => 'index.php?view=frontliners&amp;tab=challenges&amp;period=event' . $q;
+  echo '<form method="post" action="index.php?action=fl" class="ck-card fl-form" data-fl-form="event" novalidate>'
+     . '<input type="hidden" name="csrf" value="' . pg_h(pg_csrf()) . '"><input type="hidden" name="kind" value="event"><input type="hidden" name="ev" value="' . pg_h($key) . '">'
+     . '<a class="fl-back" href="' . $url('') . '">← Alle Events</a>';
+  echo '<div class="fl-ed-h"><div class="fl-ed-t"><h2>' . pg_h($isNew ? 'Neues Event' : ($d['name'] !== '' ? $d['name'] : '(ohne Namen)')) . '</h2><div class="fl-ed-m">'
+     . '<span class="chip ' . ($isNew ? 'st-dev' : $cls) . '"><i></i>' . ($isNew ? 'Neu' : $lbl) . '</span>'
+     . ($isCat ? '<span class="chip st-ann">im Spiel eingebaut</span>' : '')
+     . ($running ? '<span class="fl-pubinfo">endet in ' . pg_h(pg_fl_left(pg_fl_ts($live['end']) - $now)) . '</span>' : '')
+     . (!$isNew && is_array($live) && $d !== $live ? '<span class="fl-dirty">● Änderungen noch nicht veröffentlicht</span>' : '')
+     . '</div></div>'
+     . (!$isNew ? '<span class="fl-idpill" title="So gilt es gerade im Spiel">' . pg_icon('cal') . pg_h(is_array($live) ? pg_fl_span($live) : 'noch nicht veröffentlicht') . '</span>' : '') . '</div>';
+  echo pg_fl_issues_box($fl);
+  echo '<div class="fl-orig">' . pg_icon('help') . '<span><b>So zählt das Spiel:</b> eigene Zähler je Event ab dem Start · sind alle Challenges des Events geschafft, gibt es <b>5.000 XP</b> extra · '
+     . '<b>nur ein Event zur Zeit</b>: Überschneiden sich zwei Events, teilen sie sich die Zähler – und das Ende des einen setzt sie zurück.</span></div>';
+  if ($ov && !array_filter((array) ($fl['warn'] ?? []), fn($w) => strpos((string) $w, 'Überschneidet') === 0)) {   // nicht doppelt zur Meldung
+    echo '<div class="fl-issues" data-fl-overlap><b class="w">' . pg_icon('alert') . 'Überschneidet sich mit anderen Events</b><ul class="w">';
+    foreach ($ov as $o) echo '<li>„' . pg_h($o['name']) . '“ · ' . pg_h(pg_fl_span($o)) . '</li>';
+    echo '</ul></div>';
+  }
+  echo '<div class="fl-main">';
+  echo '<h3 class="field-group">Name<span class="fg-hint">Höchstens 40 Zeichen; das Spiel zeigt ihn in GROSSBUCHSTABEN. Alle Challenges des Events bekommen genau diesen Namen.</span></h3>';
+  echo pg_fl_trbar('name');
+  echo '<div class="fl-lang2"><div class="fl-lang"><span class="fl-flag">EN</span>' . pg_fl_field('Name <span class="fl-cnt" data-fl-count="name" data-max="40"></span>', '<input type="text" name="name" value="' . pg_h($d['name']) . '" maxlength="80" placeholder="z. B. Winter Storm" data-fl-in="name">', '', $e('name')) . '</div>'
+     . '<div class="fl-lang"><span class="fl-flag de">DE</span>' . pg_fl_field('Name <span class="fl-cnt" data-fl-count="de_name" data-max="40"></span>', '<input type="text" name="de_name" value="' . pg_h($d['nameDe']) . '" maxlength="80" placeholder="z. B. Wintersturm" data-fl-in="de_name">', '', $e('nameDe')) . '</div></div>';
+  if ($running) echo '<div class="fl-season-note" data-fl-renamewarn data-live="' . pg_h($live['name']) . '"' . ($e('confirm_rename') !== '' ? '' : ' hidden') . '>' . pg_icon('alert') . '<span><b>Das Event läuft gerade.</b> Ein neuer Name startet es für alle Spieler neu: Event-Zähler und erledigte Event-Challenges beginnen bei 0.'
+     . '<label class="fl-confirm"><input type="checkbox" name="confirm_rename" value="1"> Ja, trotzdem umbenennen – der Fortschritt aller Spieler beginnt bei 0.</label></span></div>';
+  echo '<h3 class="field-group">Zeitraum<span class="fg-hint">Bei Events immer Start und Ende. Ortszeit des Spielers – das Spiel zeigt die Zeit bis zum Ende („ENDS IN 3D 4H“).</span></h3><div class="fl-grid fl-when">'
+     . pg_fl_field('Start', '<input type="datetime-local" name="start" value="' . pg_h($dt($d['start'])) . '">', '', $e('start'))
+     . pg_fl_field('Ende', '<input type="datetime-local" name="end" value="' . pg_h($dt($d['end'])) . '">', '', $e('end')) . '</div>';
+  if (!$isNew) {
+    echo '<h3 class="field-group">Challenges dieses Events<span class="fg-hint">Name und Zeitraum kommen vom Event. Eine neue Challenge zählt sofort ab Event-Start.</span></h3>';
+    echo '<ul class="gm-rows fl-rows fl-evchals">';
+    foreach ($chals as $cid => $c) {
+      $it = $c['it']; $dd = $it['data'] ?? $c['b'];
+      $cst = $it ? pg_fl_chal_state_ev($it, $live, $now) : 'b-orig';
+      [$l2, $c2] = pg_fl_state_chip($cst);
+      echo '<li class="gm-row fl-row"><a class="gm-row-a" href="' . $url('&amp;ev=' . rawurlencode($key) . '&amp;chal=' . rawurlencode((string) $cid)) . '">'
+         . ($c['b'] ? '<span class="fl-ico fl-cid">' . pg_h((string) $cid) . '</span>' : '<span class="fl-ico gift">' . pg_icon('star') . '</span>')
+         . '<span class="gm-row-tx"><span class="gm-row-t' . ($cst === 'b-off' ? ' fl-strike' : '') . '">' . pg_h($dd['text'] !== '' ? $dd['text'] : '(ohne Text)') . '</span>'
+         . '<span class="gm-row-m"><span class="chip ' . $c2 . '"><i></i>' . $l2 . '</span>' . ($it && pg_fl_dirty($it) ? '<span class="fl-dirty">● Entwurf</span>' : '')
+         . '<span class="fl-meta">' . pg_h('Ziel ' . number_format((int) $dd['goal'], 0, ',', '.') . ' · ' . number_format((int) $dd['xp'], 0, ',', '.') . ' XP' . ((int) $dd['cash'] ? ' · ' . pg_fl_money($dd['cash']) : '')) . '</span></span></span></a></li>';
+    }
+    if (!$chals) echo '<li class="gm-empty">Noch keine Challenges.</li>';
+    echo '</ul><div><a class="btn btn-sm" href="' . $url('&amp;ev=' . rawurlencode($key) . '&amp;chal=new') . '">' . pg_icon('plus') . 'Challenge hinzufügen</a></div>';
+  }
+  echo '</div>';
+  // ---- Aktionen ----
+  echo '<div class="fl-foot"><div class="fl-foot-l">';
+  if ($isNew) echo '<button class="btn btn-primary" type="submit" name="do" value="draft">' . pg_icon('check') . 'Event anlegen</button><span class="hint">Danach Challenges hinzufügen und das Event veröffentlichen.</span>';
+  else echo '<button class="btn btn-primary" type="submit" name="do" value="publish">' . pg_icon('send') . 'Event veröffentlichen' . ($n ? ' (' . $n . ' Challenge' . ($n === 1 ? '' : 's') . ')' : '') . '</button>'
+          . '<button class="btn" type="submit" name="do" value="draft">' . pg_icon('check') . 'Als Entwurf speichern</button>';
+  echo '</div><div class="fl-foot-r">';
+  if (!$isNew && !$isCat) {
+    $isLive = is_array($store['events'][$key]['live'] ?? null);
+    echo ($isLive ? '<button class="btn btn-sm" type="submit" name="do" value="withdraw" formnovalidate data-fl-confirm="Event mit allen Challenges aus dem Spiel zurückziehen?&#10;&#10;Es verschwindet beim nächsten Abruf.">' . pg_icon('undo') . 'Zurückziehen</button>' : '')
+       . '<button class="btn-danger btn-sm" type="submit" name="do" value="delete" formnovalidate data-fl-confirm="Event mit ' . count($chals) . ' Challenge(s) endgültig löschen?' . ($isLive ? '&#10;&#10;Es wird dabei auch aus dem Spiel genommen.' : '') . '&#10;Die Ids werden nie wieder vergeben.">' . pg_icon('trash') . 'Löschen</button>';
+  } elseif ($isCat && (isset($store['events'][$key]) || array_filter($chals, fn($c) => $c['it'] !== null))) {
+    echo '<button class="btn btn-sm" type="submit" name="do" value="reset" formnovalidate data-fl-confirm="Alle Änderungen an diesem eingebauten Event verwerfen?&#10;&#10;Im Spiel gilt dann wieder das Original.">' . pg_icon('undo') . 'Event zurücksetzen</button>';
   }
   echo '</div></div></form>';
 }
@@ -1199,7 +1738,7 @@ function pg_fl_view_setup($store, $cat, $now, $fl){
   $src = ['upload' => ['hochgeladen', 'st-rel'], 'default' => ['mitgeliefert', 'st-ann'], 'none' => ['fehlt', 'st-dev']][$cat['_src']];
   $rows = [['Titel', count($cat['titles'])], ['Visitenkarten', count($cat['cards'])], ['Tarnmuster', count($cat['camos'])], ['Uniformen', count($cat['uniforms'])],
            ['Fahrzeug-Tarnungen', count($cat['vehicleCamos'])], ['Waffen', count($cat['weapons'])], ['Aufsätze', count($cat['attachments'])],
-           ['Zählarten', count($cat['challengeStats'])], ['Icons', count($cat['challengeIcons'])], ['Eingebaute Challenges', count($cat['challenges'])]];
+           ['Zählarten', count($cat['challengeStats'])], ['Icons', count($cat['challengeIcons'])], ['Eingebaute Challenges', count($cat['challenges'])], ['Eingebaute Events', count($cat['events'])]];
   $b = '<div class="fl-catmeta"><span class="chip ' . $src[1] . '"><i></i>' . $src[0] . '</span>'
      . ($cat['version'] !== '' ? '<span>Version <b>' . pg_h($cat['version']) . '</b></span>' : '')
      . ($cat['made'] !== '' && ($t = strtotime($cat['made'])) ? '<span>erstellt ' . pg_h(date('d.m.Y H:i', $t)) . '</span>' : '') . '</div>'
@@ -1231,9 +1770,10 @@ function pg_fl_view_setup($store, $cat, $now, $fl){
   $t = '<ol class="fl-steps"><li>Veröffentlichen und die Datei oben mit „Ansehen“ öffnen – sie muss die erwarteten Einträge zeigen.</li>'
      . '<li>Im Spiel: neu starten oder 10 Minuten warten.</li>'
      . '<li>Spiel-Log: <code>%LOCALAPPDATA%\FRONTLINERS\Saved\Logs\FRONTLINERS.log</code> – dort stehen Zeilen wie<br>'
-     . '<code>WCNews: 1 online messages read, 4 in the inbox now</code><br><code>WCChallenges: 4 online challenges read (2 / 1 / 1), 1 rows switched off, 2 left out, season \'s2\' (SEASON 2)</code><br>'
+     . '<code>WCNews: 1 online messages read, 4 in the inbox now</code><br><code>WCChallenges: 6 online challenges read (2 / 1 / 1 / 2 events), 1 rows switched off, 0 left out, season \'s2\' (SEASON 2)</code><br>'
      . 'Weggelassene Einträge mit Grund: <code>WCChallenges: &lt;id&gt; left out - period …, stat …, goal …</code></li></ol>'
-     . '<p class="hint">Wichtig: Erst das nächste Spiel-Update liest Challenges und deutsche Texte von der Website (und behebt das Lesen der Adresse). Ab dann braucht es für Nachrichten und Challenges kein Update mehr.</p>';
+     . '<p class="hint">Wichtig: Erst das nächste Spiel-Update liest Challenges und deutsche Texte von der Website (und behebt das Lesen der Adresse). Ab dann braucht es für Nachrichten und Challenges kein Update mehr. '
+     . 'Events gibt es ab Spielversion 0.7.3 – ältere Versionen lassen Event-Challenges einfach weg. Ein Test-Event danach zurückziehen (oder seinen Zeitraum in die Vergangenheit legen).</p>';
   echo pg_gv_card('help', 'So testest du', $t);
   $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
   echo pg_gv_card('shield', 'Zugriff & Sicherheit', '<ul class="fl-steps">'

@@ -2712,6 +2712,14 @@
       const upd = () => { const l = idList(), bad = l.filter((x) => !/^\d{17}$/.test(x)).length; idc.textContent = l.length + "/500" + (bad ? " · " + bad + " ungültig" : ""); idc.classList.toggle("over", bad > 0 || l.length > 500); };
       ids.addEventListener("input", upd); upd();
     }
+    // Event: Warnung, wenn ein laufendes Event umbenannt wird (neuer Name = Neustart für alle Spieler)
+    const rw = form.querySelector("[data-fl-renamewarn]");
+    if (rw) {
+      const ni = form.querySelector('[name="name"]');
+      const upd = () => { rw.hidden = !ni || ni.value.trim() === String(rw.dataset.live || "").trim(); };
+      if (ni) ni.addEventListener("input", upd);
+      upd();
+    }
     // Übersetzungshilfe: die andere Sprache automatisch füllen (zum Prüfen)
     $$("[data-fl-tr]", form).forEach((btn) => btn.addEventListener("click", async () => {
       const [from, to] = btn.dataset.flTr.split(">");

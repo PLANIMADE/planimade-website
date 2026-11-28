@@ -1,13 +1,13 @@
 <?php
 // FRONTLINERS – mitgelieferter Katalog (aus dem FRONTLINERS-Dashboard: INBOX → EXPORT FOR THE WEBSITE).
-// Stand: Version 0.7.1, erstellt 2026-11-28. Nach einem Spiel-Update den neuen Katalog im Admin hochladen
+// Stand: Version 0.7.3, erstellt 2026-11-28. Nach einem Spiel-Update den neuen Katalog im Admin hochladen
 // (Spielbetrieb → FRONTLINERS → Katalog) – der hochgeladene hat Vorrang. Als PHP-Datei nicht von außen lesbar.
 if (!function_exists("pg_h")) { http_response_code(404); exit; }
 return json_decode(<<<'JSON'
 {
     "game": "FRONTLINERS",
-    "version": "0.7.1",
-    "made": "2026-11-28T04:06:14.576Z",
+    "version": "0.7.3",
+    "made": "2026-11-28T20:20:19.269Z",
     "titles": [
         {
             "id": "RECRUIT",
@@ -861,6 +861,7 @@ return json_decode(<<<'JSON'
         {
             "id": "D0",
             "period": "daily",
+            "event": "",
             "text": "Get 10 Eliminations",
             "icon": "Skull",
             "stat": "Kills",
@@ -877,6 +878,7 @@ return json_decode(<<<'JSON'
         {
             "id": "D1",
             "period": "daily",
+            "event": "",
             "text": "Play 3 Matches",
             "icon": "Rank",
             "stat": "Matches",
@@ -893,6 +895,7 @@ return json_decode(<<<'JSON'
         {
             "id": "D2",
             "period": "daily",
+            "event": "",
             "text": "Deal 1,500 Damage",
             "icon": "Burst",
             "stat": "Damage",
@@ -909,6 +912,7 @@ return json_decode(<<<'JSON'
         {
             "id": "D3",
             "period": "daily",
+            "event": "",
             "text": "Revive 3 Teammates",
             "icon": "Medical",
             "stat": "Revives",
@@ -925,6 +929,7 @@ return json_decode(<<<'JSON'
         {
             "id": "D4",
             "period": "daily",
+            "event": "",
             "text": "Fight in the Hot Zone for 5 Minutes",
             "icon": "Shield",
             "stat": "HotZoneMinutes",
@@ -941,6 +946,7 @@ return json_decode(<<<'JSON'
         {
             "id": "D5",
             "period": "daily",
+            "event": "",
             "text": "Deploy 10 Times",
             "icon": "Helmet",
             "stat": "Deploys",
@@ -957,6 +963,7 @@ return json_decode(<<<'JSON'
         {
             "id": "D6",
             "period": "daily",
+            "event": "",
             "text": "Get 5 Headshots",
             "icon": "Target",
             "stat": "Headshots",
@@ -973,6 +980,7 @@ return json_decode(<<<'JSON'
         {
             "id": "D7",
             "period": "daily",
+            "event": "",
             "text": "Destroy a Vehicle",
             "icon": "Veh_tank",
             "stat": "VehicleKills",
@@ -989,6 +997,7 @@ return json_decode(<<<'JSON'
         {
             "id": "W0",
             "period": "weekly",
+            "event": "",
             "text": "Get 75 Eliminations",
             "icon": "Skull",
             "stat": "Kills",
@@ -1005,6 +1014,7 @@ return json_decode(<<<'JSON'
         {
             "id": "W1",
             "period": "weekly",
+            "event": "",
             "text": "Win 5 Matches",
             "icon": "Rank",
             "stat": "Wins",
@@ -1021,6 +1031,7 @@ return json_decode(<<<'JSON'
         {
             "id": "W2",
             "period": "weekly",
+            "event": "",
             "text": "Revive 10 Teammates",
             "icon": "Medical",
             "stat": "Revives",
@@ -1037,6 +1048,7 @@ return json_decode(<<<'JSON'
         {
             "id": "W3",
             "period": "weekly",
+            "event": "",
             "text": "Get 25 Eliminations with Primary Weapons",
             "icon": "Ammo",
             "stat": "PrimaryKills",
@@ -1053,6 +1065,7 @@ return json_decode(<<<'JSON'
         {
             "id": "W4",
             "period": "weekly",
+            "event": "",
             "text": "Earn $50,000 in Matches",
             "icon": "Cash",
             "stat": "Earned",
@@ -1069,6 +1082,7 @@ return json_decode(<<<'JSON'
         {
             "id": "W5",
             "period": "weekly",
+            "event": "",
             "text": "Play 5 Matches in a Party",
             "icon": "Friends",
             "stat": "PartyMatches",
@@ -1085,6 +1099,7 @@ return json_decode(<<<'JSON'
         {
             "id": "W6",
             "period": "weekly",
+            "event": "",
             "text": "Get 25 Headshots",
             "icon": "Target",
             "stat": "Headshots",
@@ -1101,6 +1116,7 @@ return json_decode(<<<'JSON'
         {
             "id": "W7",
             "period": "weekly",
+            "event": "",
             "text": "Destroy 5 Vehicles",
             "icon": "Veh_tank",
             "stat": "VehicleKills",
@@ -1117,6 +1133,7 @@ return json_decode(<<<'JSON'
         {
             "id": "S0",
             "period": "season",
+            "event": "",
             "text": "Reach Level 10",
             "icon": "Crown",
             "stat": "Level",
@@ -1133,6 +1150,7 @@ return json_decode(<<<'JSON'
         {
             "id": "S1",
             "period": "season",
+            "event": "",
             "text": "Get 500 Eliminations",
             "icon": "Skull",
             "stat": "Kills",
@@ -1149,6 +1167,7 @@ return json_decode(<<<'JSON'
         {
             "id": "S2",
             "period": "season",
+            "event": "",
             "text": "Play 50 Matches",
             "icon": "Rank",
             "stat": "Matches",
@@ -1165,6 +1184,7 @@ return json_decode(<<<'JSON'
         {
             "id": "S3",
             "period": "season",
+            "event": "",
             "text": "Play 20 Matches in a Party",
             "icon": "Friends",
             "stat": "PartyMatches",
@@ -1181,6 +1201,7 @@ return json_decode(<<<'JSON'
         {
             "id": "S4",
             "period": "season",
+            "event": "",
             "text": "Win the Hot Zone 25 Times",
             "icon": "Shield",
             "stat": "Wins",
@@ -1197,6 +1218,7 @@ return json_decode(<<<'JSON'
         {
             "id": "S5",
             "period": "season",
+            "event": "",
             "text": "Deploy 100 Times",
             "icon": "Helmet",
             "stat": "Deploys",
@@ -1213,6 +1235,7 @@ return json_decode(<<<'JSON'
         {
             "id": "S6",
             "period": "season",
+            "event": "",
             "text": "Get 100 Headshots",
             "icon": "Target",
             "stat": "Headshots",
@@ -1229,6 +1252,7 @@ return json_decode(<<<'JSON'
         {
             "id": "S7",
             "period": "season",
+            "event": "",
             "text": "Destroy 25 Vehicles",
             "icon": "Veh_tank",
             "stat": "VehicleKills",
@@ -1245,6 +1269,7 @@ return json_decode(<<<'JSON'
         {
             "id": "S8",
             "period": "season",
+            "event": "",
             "text": "Revive 50 Teammates",
             "icon": "Medical",
             "stat": "Revives",
