@@ -9,7 +9,7 @@ const PG_MEDIA_DIR   = __DIR__ . '/../media';
 const PG_USERS_FILE  = __DIR__ . '/../data/users.json';
 const PG_INVITES_FILE= __DIR__ . '/../data/invites.json';
 const PG_UPLOAD_EXT  = ['jpg','jpeg','png','webp','gif','svg','avif','mp4','webm','ogg','mov','zip','pdf'];
-const PG_ADMIN_V     = '98';   // Cache-Bust für admin.css/admin.js – bei jeder Änderung hochzählen
+const PG_ADMIN_V     = '99';   // Cache-Bust für admin.css/admin.js – bei jeder Änderung hochzählen
 
 function pg_h($s){ return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
 
@@ -682,6 +682,7 @@ function pg_backup_filenames(){
   if (is_dir(PG_DATA_DIR)) {
     foreach (scandir(PG_DATA_DIR) as $f) {
       if ($f === '.' || $f === '..') continue;
+      if ($f === 'i18n-cache.json' || $f === 'i18n-run.json') continue;       // nur Zwischenspeicher/Zustand der Übersetzung – kein Inhalt
       if (pg_backup_allowed($f) && is_file(PG_DATA_DIR . '/' . $f)) $out[] = $f;
     }
   }
@@ -1834,6 +1835,7 @@ function pg_nav_model($SCHEMA){
   $ops = [];
   if (pg_is_owner()) $ops[] = ['v:keys', 'index.php?view=keys', 'key', 'Keys & Presse', 0, false];
   if (pg_can('studio')) $ops[] = ['v:presskit', 'index.php?view=presskit', 'download', 'Press Kit', 0, false];
+  if (pg_is_owner()) $ops[] = ['v:frontliners', 'index.php?view=frontliners', 'radio', 'FRONTLINERS', 0, false];   // Nachrichten & Challenges ins Spiel
   $tools = [
     ['v:board', 'index.php?view=board', 'kanban', 'Planungs-Board', 0, false],
     ['v:media', 'index.php?view=media', 'image', 'Medien', 0, false],
@@ -1967,6 +1969,10 @@ function pg_view_foot(){
     }
     if (pg_mailbox_access()) $items[] = ['s' => 'Aktionen', 'i' => 'mail', 'l' => 'Neue E-Mail schreiben', 'h' => 'mail.php?tab=compose', 'k' => ''];
     if (pg_can('patchnotes')) $items[] = ['s' => 'Aktionen', 'i' => 'devlog', 'l' => 'Devlog-Beitrag schreiben', 'h' => 'index.php?collection=patchnotes&new=1', 'k' => ''];
+    if (pg_is_owner()) {
+      $items[] = ['s' => 'Aktionen', 'i' => 'radio', 'l' => 'FRONTLINERS: Nachricht ins Spiel schicken', 'h' => 'index.php?view=frontliners&tab=inbox&msg=new', 'k' => 'posteingang geschenk inbox news'];
+      $items[] = ['s' => 'Aktionen', 'i' => 'radio', 'l' => 'FRONTLINERS: Challenges bearbeiten', 'h' => 'index.php?view=frontliners&tab=challenges', 'k' => 'challenge season täglich wöchentlich'];
+    }
     if (pg_is_owner()) $items[] = ['s' => 'Aktionen', 'i' => 'archive', 'l' => 'Backup erstellen', 'h' => 'index.php?view=backup', 'k' => ''];
     $items[] = ['s' => 'Aktionen', 'i' => 'ext', 'l' => 'Website ansehen', 'h' => '../index.html', 'k' => ''];
     $items[] = ['s' => 'Aktionen', 'i' => 'logout', 'l' => 'Abmelden', 'h' => 'index.php?action=logout', 'k' => ''];
@@ -2003,16 +2009,26 @@ function pg_lang_file($file, $lang){
 
 // HTTP-GET (curl bevorzugt, sonst file_get_contents)
 function pg_http_get($url){
+  $r = pg_http_request($url, 12);
+  return ($r['body'] ?? '') !== '' ? $r['body'] : null;
+}
+/* GET mit Statuscode und Fehlergrund: ['body' => string|null, 'code' => int, 'err' => string] */
+function pg_http_request($url, $timeout = 12){
   if (function_exists('curl_init')) {
     $ch = curl_init($url);
-    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER=>true, CURLOPT_TIMEOUT=>12, CURLOPT_FOLLOWLOCATION=>true,
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER=>true, CURLOPT_TIMEOUT=>$timeout, CURLOPT_CONNECTTIMEOUT=>min(8, $timeout), CURLOPT_FOLLOWLOCATION=>true,
       CURLOPT_USERAGENT=>'PLANIGAMES-CMS', CURLOPT_HTTPHEADER=>['Accept: application/json']]);
-    $r = curl_exec($ch); curl_close($ch);
-    return $r ?: null;
+    $body = curl_exec($ch);
+    $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $err = $body === false ? 'cURL ' . curl_errno($ch) . ': ' . curl_error($ch) : '';
+    curl_close($ch);
+    return ['body' => $body === false ? null : (string) $body, 'code' => $code, 'err' => $err];
   }
-  $ctx = stream_context_create(['http'=>['timeout'=>12, 'header'=>"User-Agent: PLANIGAMES-CMS\r\n"]]);
-  $r = @file_get_contents($url, false, $ctx);
-  return $r ?: null;
+  $ctx = stream_context_create(['http'=>['timeout'=>$timeout, 'ignore_errors'=>true, 'header'=>"User-Agent: PLANIGAMES-CMS\r\nAccept: application/json\r\n"]]);
+  $body = @file_get_contents($url, false, $ctx);
+  $code = 0;
+  foreach ((array) ($http_response_header ?? []) as $hl) if (preg_match('~^HTTP/\S+\s+(\d{3})~', $hl, $m)) $code = (int) $m[1];
+  return ['body' => $body === false ? null : $body, 'code' => $code, 'err' => $body === false ? 'keine Verbindung (allow_url_fopen?)' : ''];
 }
 
 // Kontakt-E-Mail erhöht das kostenlose MyMemory-Kontingent (anonym ~5k, mit Mail ~50k Wörter/Tag)
@@ -3436,69 +3452,213 @@ function pg_tr_save($SCHEMA, $key, $posted, $hashes = [], $okMarks = []){
 }
 
 /* ---------------- Maschinelle Übersetzung (MyMemory, kein API-Key) ----------------
-   pg_translate_try: Übersetzung oder null bei Fehler/Kontingent – nie ein halb übersetzter Text.
-   Markdown bleibt erhalten: Zeilen werden einzeln übersetzt, Listen-/Überschriften-Zeichen bleiben stehen. */
-function pg_translate_try($text, $from = 'de', $to = 'en'){
+   pg_translate_try: Übersetzung oder null – nie ein halb übersetzter Text. Warum null? → $GLOBALS['pg_tr_err']:
+     ['kind' => throttle (Dienst bremst) | quota (Tageskontingent aufgebraucht) | offline (nicht erreichbar)
+               | blocked (Dienst lehnt ab) | reject (nur dieser Text geht nicht) | time (Zeit für diesen Lauf um), 'detail' => …]
+   Rücksicht auf den kostenlosen Dienst:
+   · Zeilen werden gebündelt (≤ 450 Bytes je Anfrage, Zeilenumbrüche bleiben erhalten) → wenige Anfragen.
+   · Bremst er (HTTP 429 – oft mit „… FOR TODAY … 24 HOURS“, obwohl gleich danach wieder alles geht),
+     wird kurz gewartet und erneut gefragt. Nur ein echtes Kontingent-Ende („NEXT AVAILABLE IN 10 HOURS …“) gilt als Kontingent.
+   · Übersetzte Abschnitte merkt sich data/i18n-cache.json: nichts wird doppelt angefragt, lange Texte werden
+     über mehrere Läufe fertig, und nach einer Änderung wird nur der geänderte Absatz neu übersetzt.
+   Markdown bleibt erhalten: Listen-/Überschriften-Zeichen bleiben stehen, Links & Adressen werden nicht übersetzt. */
+const PG_TR_CACHE_FILE = PG_DATA_DIR . '/i18n-cache.json';
+const PG_TR_RUN_FILE   = PG_DATA_DIR . '/i18n-run.json';
+const PG_TR_MAX_BYTES  = 450;                                          // der Dienst nimmt höchstens 500 Zeichen je Anfrage
+
+function pg_translate_try($text, $from = 'de', $to = 'en', $deadline = null){
+  $GLOBALS['pg_tr_err'] = null; $GLOBALS['pg_tr_work'] = 0;
+  $deadline = $deadline ?? microtime(true) + 40;
   $text = str_replace("\r\n", "\n", (string) $text);
   if (trim($text) === '') return $text;
-  $out = [];
+  $mock = (bool) getenv('PG_TRANSLATE_MOCK');
+  // Fehler melden (ohne Angabe: der Grund der letzten Anfrage bleibt stehen – inkl. Uhrzeit beim Kontingent); Erledigtes bleibt gespeichert
+  $fail = function ($kind = null, $detail = '') { pg_tr_cache('flush'); if ($kind !== null) $GLOBALS['pg_tr_err'] = ['kind' => $kind, 'detail' => $detail]; return null; };
+
+  // 1) Zeilen zerlegen: Markdown-Zeichen bleiben stehen, Links & Adressen werden zu Platzhaltern ⟦n⟧
+  $lines = []; $n = 0;
   foreach (explode("\n", $text) as $line) {
-    if (trim($line) === '') { $out[] = $line; continue; }
+    if (trim($line) === '') { $lines[] = ['raw' => $line]; continue; }
     preg_match('/^(\s*(?:[-*+]|\d+[.)]|#{1,6}|>)\s+)?(.*)$/su', $line, $m);
-    $tr = pg_translate_line($m[2] ?? $line, $from, $to);
-    if ($tr === null) return null;
-    $out[] = ($m[1] ?? '') . $tr;
+    $t = trim($m[2] ?? $line);
+    $keep = [];
+    $masked = preg_replace_callback('~\]\(([^)\s]+)\)|\bhttps?://\S+|\b[\w.+-]+@[\w-]+\.[\w.]+\b~u', function ($x) use (&$keep, &$n) {
+      $n++; $keep[$n] = $x[0]; return '⟦' . $n . '⟧';
+    }, $t);
+    $plain = !preg_match('/\p{L}/u', $t)                                                       // nur Zahlen/Zeichen
+          || ($keep && trim(preg_replace('/⟦\d+⟧/u', '', $masked)) === '')                       // nur Links/Adressen
+          || (mb_strlen($t) <= 40 && preg_match('/^[\p{Lu}0-9][\p{Lu}0-9\-_.:!?&+\/]*$/u', $t));   // ein Name/Kürzel in Großbuchstaben (z. B. FRONTLINERS)
+    $lines[] = $plain ? ['raw' => $line]
+                      : ['raw' => $line, 'pre' => $m[1] ?? '', 'keep' => $keep, 'segs' => pg_tr_split($masked, $mock ? PHP_INT_MAX : PG_TR_MAX_BYTES)];
   }
+
+  // 2) Abschnitte, die noch nicht im Zwischenspeicher sind, gebündelt anfragen
+  $need = [];
+  foreach ($lines as $l) foreach ($l['segs'] ?? [] as $s) if (pg_tr_cache('get', pg_tr_ckey($from, $to, $s)) === null) $need[$s] = true;
+  $batches = []; $cur = []; $bytes = 0;
+  foreach (array_keys($need) as $s) {
+    $s = (string) $s;
+    if ($cur && $bytes + 1 + strlen($s) > ($mock ? PHP_INT_MAX : PG_TR_MAX_BYTES)) { $batches[] = $cur; $cur = []; $bytes = 0; }
+    $cur[] = $s; $bytes += ($bytes ? 1 : 0) + strlen($s);
+  }
+  if ($cur) $batches[] = $cur;
+  foreach ($batches as $b) {
+    if (microtime(true) > $deadline) return $fail('time');
+    $tr = pg_mm_request(implode("\n", $b), $from, $to);
+    if ($tr === null) return $fail();
+    $parts = explode("\n", trim(str_replace("\r\n", "\n", $tr), "\n"));
+    if (count($parts) === count($b)) {
+      foreach ($b as $i => $s) pg_tr_cache('put', pg_tr_ckey($from, $to, $s), trim($parts[$i]));
+      $GLOBALS['pg_tr_work'] += count($b);
+      continue;
+    }
+    // Zeilen zusammengezogen? Dann einzeln fragen
+    foreach ($b as $s) {
+      if (microtime(true) > $deadline) return $fail('time');
+      $one = pg_mm_request($s, $from, $to);
+      if ($one === null) return $fail();
+      pg_tr_cache('put', pg_tr_ckey($from, $to, $s), trim(preg_replace('/\s*\n\s*/u', ' ', $one)));
+      $GLOBALS['pg_tr_work']++;
+    }
+  }
+
+  // 3) Zusammensetzen, Platzhalter zurück
+  $out = [];
+  foreach ($lines as $l) {
+    if (!isset($l['segs'])) { $out[] = $l['raw']; continue; }
+    $r = null;
+    for ($pass = 0; $pass < 2 && $r === null; $pass++) {
+      if ($pass) foreach ($l['segs'] as $s) {                           // Platzhalter verloren? Diese Zeile noch einmal einzeln fragen
+        if (microtime(true) > $deadline) return $fail('time');
+        $one = pg_mm_request($s, $from, $to);
+        if ($one === null) return $fail();
+        pg_tr_cache('put', pg_tr_ckey($from, $to, $s), trim(preg_replace('/\s*\n\s*/u', ' ', $one)));
+        $GLOBALS['pg_tr_work']++;
+      }
+      $tr = [];
+      foreach ($l['segs'] as $s) $tr[] = (string) pg_tr_cache('get', pg_tr_ckey($from, $to, $s));
+      $r = pg_tr_restore(trim(implode(' ', $tr)), $l['keep']);
+      if ($r !== null && trim($r) === '') $r = null;
+    }
+    if ($r === null) {                                                   // Links/Adressen verloren → lieber nicht übernehmen
+      foreach ($l['segs'] as $s) pg_tr_cache('del', pg_tr_ckey($from, $to, $s));   // beim nächsten Versuch neu fragen
+      return $fail('reject', 'Links oder Adressen gingen beim Übersetzen verloren');
+    }
+    $out[] = $l['pre'] . $r;
+  }
+  pg_tr_cache('flush');
   $res = implode("\n", $out);
   return preg_replace_callback('/\*\*\s*(.+?)\s*\*\*/s', fn($x) => '**' . trim($x[1]) . '**', $res);
 }
-function pg_translate_line($s, $from, $to){
-  $t = trim($s);
-  if ($t === '' || !preg_match('/\p{L}/u', $t)) return $s;                                 // nur Zahlen/Zeichen
-  // Links & Adressen nicht übersetzen: durch Platzhalter ersetzen und danach zurücksetzen
-  $keep = [];
-  $t = preg_replace_callback('~\]\(([^)\s]+)\)|\bhttps?://\S+|\b[\w.+-]+@[\w-]+\.[\w.]+\b~u', function ($m) use (&$keep) {
-    $keep[] = $m[0]; return '⟦' . count($keep) . '⟧';
-  }, $t);
-  $restore = function ($r) use ($keep) {
-    if ($r === null) return null;
-    foreach ($keep as $i => $v) {
-      $tok = '⟦' . ($i + 1) . '⟧';
-      if (mb_strpos($r, $tok) === false) return null;                                     // Platzhalter verloren → lieber nicht übernehmen
-      if (strncmp($v, '](', 2) === 0) $r = preg_replace('/\s+' . preg_quote($tok, '/') . '/u', $tok, $r);   // „[Text ](…)“ → „[Text](…)“
-      $r = str_replace($tok, $v, $r);
+// Platzhalter ⟦n⟧ zurücksetzen (der Dienst rückt sie manchmal ab: „⟦ 1 ⟧“, „[Text ⟦1⟧]“)
+function pg_tr_restore($r, $keep){
+  $r = preg_replace('/⟦\s*(\d+)\s*⟧/u', '⟦$1⟧', $r);
+  foreach ($keep as $i => $v) {
+    $tok = '⟦' . $i . '⟧';
+    if (mb_strpos($r, $tok) === false) return null;
+    if (strncmp($v, '](', 2) === 0) {                                       // Markdown-Link „[Text](…)“
+      $r = preg_replace('/\s+' . preg_quote($tok, '/') . '/u', $tok, $r);   // „[Text ⟦1⟧“ → „[Text⟦1⟧“
+      $r = str_replace($tok . ']', $tok, $r);                               // „[Text⟦1⟧]“ → „[Text⟦1⟧“
     }
-    return $r;
-  };
-  if ($keep && trim(preg_replace('/⟦\d+⟧/u', '', $t)) === '') return $s;
-  if (mb_strlen($t) <= 40 && preg_match('/^[\p{Lu}0-9][\p{Lu}0-9\-_.:!?&+\/]*$/u', $t)) return $s;    // ein Name/Kürzel in Großbuchstaben (z. B. FRONTLINERS)
-  if (getenv('PG_TRANSLATE_MOCK')) return $restore('EN: ' . $t);                         // nur Testumgebung
-  // in Stücke ≤ 450 Zeichen an Satzgrenzen teilen
-  $parts = []; $buf = '';
-  foreach (preg_split('/(?<=[.!?…])\s+/u', $t) as $sent) {
-    if ($buf !== '' && mb_strlen($buf . ' ' . $sent) > 450) { $parts[] = $buf; $buf = $sent; }
-    else $buf = $buf === '' ? $sent : $buf . ' ' . $sent;
+    $r = str_replace($tok, $v, $r);
   }
-  if ($buf !== '') $parts[] = $buf;
-  $email = pg_translate_contact(); $res = [];
-  foreach ($parts as $part) {
-    $piece = mb_strlen($part) > 480 ? mb_substr($part, 0, 480) : $part;
-    $url = 'https://api.mymemory.translated.net/get?q=' . rawurlencode($piece) . '&langpair=' . $from . '|' . $to . ($email ? '&de=' . rawurlencode($email) : '');
-    $tr = null;
-    for ($try = 0; $try < 2 && $tr === null; $try++) {
-      if ($try) usleep(800000);
-      $raw = pg_http_get($url);
-      $j = $raw ? json_decode($raw, true) : null;
-      $cand = is_array($j) ? ($j['responseData']['translatedText'] ?? null) : null;
-      if (!is_string($cand) || trim($cand) === '' || (int) ($j['responseStatus'] ?? 0) !== 200 || !empty($j['quotaFinished'])) continue;
-      if (preg_match('/^(MYMEMORY WARNING|QUERY LENGTH LIMIT|INVALID )/i', $cand)) return null;   // Kontingent/Fehler: nicht weiter versuchen
-      $tr = html_entity_decode($cand, ENT_QUOTES, 'UTF-8');
+  return $r;
+}
+// Text in Stücke ≤ $max Bytes teilen: an Satzgrenzen, lange Sätze an Komma/Gedankenstrich, sonst an Leerzeichen
+function pg_tr_split($s, $max){
+  if (strlen($s) <= $max) return [$s];
+  $out = []; $buf = '';
+  foreach (preg_split('/(?<=[.!?…])\s+/u', $s) as $sent) {
+    foreach (strlen($sent) > $max ? pg_tr_split_long($sent, $max) : [$sent] as $p) {
+      if ($buf !== '' && strlen($buf . ' ' . $p) > $max) { $out[] = $buf; $buf = $p; }
+      else $buf = $buf === '' ? $p : $buf . ' ' . $p;
     }
-    if ($tr === null) return null;
-    $res[] = trim($tr);
-    usleep(100000);                                                                      // freundlich zum kostenlosen Dienst
   }
-  return $restore(implode(' ', $res));
+  if ($buf !== '') $out[] = $buf;
+  return $out;
+}
+function pg_tr_split_long($s, $max){
+  $out = [];
+  while (strlen($s) > $max) {
+    $cut = substr($s, 0, $max);
+    $pos = max((int) strrpos($cut, ', '), (int) strrpos($cut, '; '), (int) strrpos($cut, ' – '), (int) strrpos($cut, ' - '));
+    if ($pos < $max * 0.4) $pos = (int) strrpos($cut, ' ');
+    if ($pos <= 0) { $piece = mb_strcut($s, 0, $max, 'UTF-8'); }           // ein Wort länger als ein Stück: an Zeichengrenze
+    else $piece = substr($s, 0, in_array(substr($s, $pos, 2), [', ', '; '], true) ? $pos + 1 : $pos);
+    $out[] = rtrim($piece);
+    $s = ltrim(substr($s, strlen($piece)));
+  }
+  if ($s !== '') $out[] = $s;
+  return $out;
+}
+/* Eine Anfrage an den Dienst. Bremst er, wird kurz gewartet und erneut gefragt (2 s, 4 s, 8 s). */
+function pg_mm_request($q, $from, $to){
+  static $last = 0.0;
+  if (getenv('PG_TRANSLATE_MOCK')) return implode("\n", array_map(fn($x) => 'EN: ' . $x, explode("\n", $q)));   // nur Testumgebung
+  $email = pg_translate_contact();
+  $base = getenv('PG_TRANSLATE_ENDPOINT') ?: 'https://api.mymemory.translated.net/get';             // Testumgebung: nachgebauter Dienst
+  $url = $base . '?q=' . rawurlencode($q) . '&langpair=' . $from . '|' . $to . ($email ? '&de=' . rawurlencode($email) : '');
+  $gap = $email ? 0.35 : 1.2;                                             // ohne Kontakt-E-Mail bremst der Dienst deutlich früher
+  $waits = [2, 4, 8];
+  for ($try = 0; ; $try++) {
+    $d = $gap - (microtime(true) - $last);
+    if ($d > 0) usleep((int) ($d * 1e6));
+    $last = microtime(true);
+    $res = pg_mm_parse(pg_http_request($url, 12));
+    if ($res['kind'] === 'ok') return $res['text'];
+    $again = ($res['kind'] === 'throttle' && $try < count($waits)) || ($res['kind'] === 'offline' && $try < 1);
+    if (!$again) { $GLOBALS['pg_tr_err'] = $res; return null; }
+    usleep((int) (($res['kind'] === 'throttle' ? $waits[$try] : 2) * 1e6));
+  }
+}
+/* Antwort des Dienstes einordnen → ['kind' => ok|throttle|quota|offline|blocked|reject, 'text'|'detail', 'until'?] */
+function pg_mm_parse($r){
+  $code = (int) ($r['code'] ?? 0);
+  $body = $r['body'] ?? null;
+  if ($body === null || $body === '') return ['kind' => 'offline', 'detail' => ($r['err'] ?? '') !== '' ? (string) $r['err'] : 'keine Antwort' . ($code ? ' (HTTP ' . $code . ')' : '')];
+  $j = json_decode($body, true);
+  if (!is_array($j)) return ['kind' => $code === 429 ? 'throttle' : ($code >= 400 && $code < 500 ? 'blocked' : 'offline'), 'detail' => 'HTTP ' . $code . ', keine gültige Antwort'];
+  $txt = trim((string) ($j['responseData']['translatedText'] ?? ''));
+  $st = (int) ($j['responseStatus'] ?? 0); if (!$st) $st = $code;
+  if (preg_match('/NEXT AVAILABLE IN\s+(\d+)\s+HOURS?\s+(\d+)\s+MINUTES?/i', $txt, $m)) {
+    $sec = (int) $m[1] * 3600 + (int) $m[2] * 60;
+    // „24 HOURS 00 MINUTES“ schickt der Dienst auch als kurze Bremse – ein echtes Kontingent-Ende nennt die Restzeit
+    if ($sec >= 60 && $sec < 86340) return ['kind' => 'quota', 'detail' => 'Tageskontingent aufgebraucht', 'until' => time() + $sec + 120];
+    return ['kind' => 'throttle', 'detail' => 'zu viele Anfragen (HTTP ' . $st . ')'];
+  }
+  if ($st === 429 || $code === 429) return ['kind' => 'throttle', 'detail' => 'zu viele Anfragen (HTTP 429)'];
+  if (($j['quotaFinished'] ?? null) === true) return ['kind' => 'quota', 'detail' => 'Tageskontingent aufgebraucht', 'until' => time() + 6 * 3600];
+  if (preg_match('/^QUERY LENGTH LIMIT/i', $txt)) return ['kind' => 'reject', 'detail' => 'Abschnitt zu lang für den Dienst'];
+  if ($st !== 200 || $code >= 400) {
+    $info = trim((string) ($j['responseDetails'] ?? '')); if ($info === '') $info = $txt;
+    return ['kind' => $st >= 500 ? 'offline' : 'blocked', 'detail' => 'HTTP ' . $st . ($info !== '' ? ' – ' . mb_strimwidth($info, 0, 90, '…') : '')];
+  }
+  if (preg_match('/^(MYMEMORY WARNING|INVALID )/i', $txt)) return ['kind' => 'blocked', 'detail' => mb_strimwidth($txt, 0, 90, '…')];
+  if ($txt === '') return ['kind' => 'reject', 'detail' => 'leere Übersetzung'];
+  return ['kind' => 'ok', 'text' => html_entity_decode($txt, ENT_QUOTES, 'UTF-8')];
+}
+/* Zwischenspeicher übersetzter Abschnitte (data/i18n-cache.json): Schlüssel → [Übersetzung, Zeitpunkt] */
+function pg_tr_ckey($from, $to, $seg){ return 'k' . substr(md5($from . '|' . $to . '|' . $seg), 0, 20); }
+function pg_tr_cache($op, $k = '', $v = null){
+  static $mem = null, $new = [], $del = [];
+  if ($mem === null) { $c = pg_load_json(PG_TR_CACHE_FILE); $mem = is_array($c) ? $c : []; }
+  if ($op === 'get') return isset($mem[$k][0]) && is_string($mem[$k][0]) ? $mem[$k][0] : null;
+  if ($op === 'put') { $mem[$k] = [(string) $v, time()]; $new[$k] = $mem[$k]; unset($del[$k]); return null; }
+  if ($op === 'del') { unset($mem[$k], $new[$k]); $del[$k] = true; return null; }
+  if ($op !== 'flush' || (!$new && !$del)) return null;
+  $lock = @fopen(PG_DATA_DIR . '/.i18n-cache.lock', 'c');
+  if ($lock) flock($lock, LOCK_EX);
+  $all = pg_load_json(PG_TR_CACHE_FILE); $all = is_array($all) ? $all : [];
+  foreach ($del as $dk => $_) unset($all[$dk]);
+  $all = $new + $all;
+  if (count($all) > 4000) {                                              // die ältesten Einträge fliegen raus
+    uasort($all, fn($a, $b) => (int) ($b[1] ?? 0) <=> (int) ($a[1] ?? 0));
+    $all = array_slice($all, 0, 3000, true);
+  }
+  pg_save_json(PG_TR_CACHE_FILE, $all ?: new stdClass());
+  if ($lock) { flock($lock, LOCK_UN); fclose($lock); }
+  $mem = $all; $new = []; $del = [];
+  return null;
 }
 // Kompatibel für ältere Aufrufer: bei Fehler den Originaltext zurückgeben
 function pg_translate_text($text, $from = 'de', $to = 'en'){
@@ -3506,30 +3666,99 @@ function pg_translate_text($text, $from = 'de', $to = 'en'){
   return $r === null ? (string) $text : $r;
 }
 
+/* ---------------- Zustand des Dienstes (data/i18n-run.json) ----------------
+   Fällt der Dienst aus, pausiert das automatische Nachziehen still – statt bei jedem Seitenaufruf
+   erneut zu fragen und einen Hinweis zu zeigen. Pausen: bremst er 5 → 15 → 30 → 60 → 120 Min.;
+   nicht erreichbar / lehnt ab 10 → 30 → 60 → 180 → 360 Min.; Kontingent: bis zur genannten Uhrzeit.
+   Texte, die sich einzeln nicht übersetzen lassen, werden 24 Std. übersprungen (stehen dann in der Übersetzungs-Ansicht). */
+function pg_tr_run(){ clearstatcache(true, PG_TR_RUN_FILE); $s = pg_load_json(PG_TR_RUN_FILE); return is_array($s) ? $s : []; }
+function pg_tr_paused($run = null){ $run = $run ?? pg_tr_run(); return (int) ($run['pause_until'] ?? 0) > time() ? $run : null; }
+function pg_tr_skip_active($run){
+  $out = [];
+  foreach ((array) ($run['skip'] ?? []) as $h => $e) if (is_array($e) && time() - (int) ($e[0] ?? 0) < 86400) $out[$h] = (string) ($e[1] ?? '');
+  return $out;
+}
+function pg_tr_note($ok, $err = null, $rejected = [], $fine = []){
+  $lock = @fopen(PG_DATA_DIR . '/.i18n-run.lock', 'c');
+  if ($lock) flock($lock, LOCK_EX);
+  $r = pg_tr_run(); $now = time();
+  $r['last_try'] = $now;
+  if ($ok) { $r['last_ok'] = $now; $r['fails'] = 0; $r['pause_until'] = 0; unset($r['kind'], $r['detail'], $r['since']); }
+  if ($err && in_array($err['kind'] ?? '', ['throttle', 'quota', 'offline', 'blocked'], true)) {
+    $f = (int) ($r['fails'] ?? 0) + 1;
+    $steps = $err['kind'] === 'throttle' ? [5, 15, 30, 60, 120] : [10, 30, 60, 180, 360];
+    $r['fails'] = $f;
+    $r['pause_until'] = $err['kind'] === 'quota' ? (int) ($err['until'] ?? $now + 6 * 3600) : $now + 60 * $steps[min($f, count($steps)) - 1];
+    $r['kind'] = $err['kind']; $r['detail'] = (string) ($err['detail'] ?? '');
+    $r['since'] = (int) ($r['since'] ?? 0) ?: $now;
+  }
+  $skip = is_array($r['skip'] ?? null) ? $r['skip'] : [];
+  foreach ($rejected as $h => $why) $skip[$h] = [$now, (string) $why];
+  foreach ($fine as $h) unset($skip[$h]);
+  foreach ($skip as $h => $e) if (!is_array($e) || $now - (int) ($e[0] ?? 0) > 7 * 86400) unset($skip[$h]);
+  $r['skip'] = $skip ? $skip : new stdClass();
+  pg_save_json(PG_TR_RUN_FILE, $r);
+  if ($lock) { flock($lock, LOCK_UN); fclose($lock); }
+}
+// Kurzer, verständlicher Grund für Meldungen im Admin
+function pg_tr_why($kind, $until = 0){
+  $t = $until > time() ? ' – wieder ab ca. ' . date('H:i', $until) . ' Uhr' . (date('Y-m-d', $until) !== date('Y-m-d') ? ' (' . date('d.m.', $until) . ')' : '') : '';
+  return [
+    'throttle' => 'Der kostenlose Übersetzungsdienst bremst gerade (zu viele Anfragen). Bitte in ein paar Minuten noch einmal versuchen.',
+    'quota'    => 'Das Tageskontingent des kostenlosen Übersetzungsdienstes ist aufgebraucht' . $t . '.',
+    'offline'  => 'Der Server erreicht den Übersetzungsdienst gerade nicht. Bitte später noch einmal versuchen.',
+    'blocked'  => 'Der Übersetzungsdienst lehnt die Anfrage gerade ab. Bitte später noch einmal versuchen.',
+    'reject'   => 'Dieser Text lässt sich nicht automatisch übersetzen – bitte von Hand eintragen.',
+    'time'     => 'Das hat zu lange gedauert – bitte noch einmal versuchen.',
+  ][$kind] ?? 'Der Übersetzungsdienst ist gerade nicht erreichbar. Bitte später noch einmal versuchen.';
+}
+
 /* Abgleich in Etappen (Zeitbudget je Aufruf). Übersetzt wird ohne Sperre, eingetragen wird
    unter Sperre und nur, wenn das Deutsche sich zwischenzeitlich nicht geändert hat.
    auto    = veraltete + fehlende
    force   = genau die übergebenen Texte neu aus dem Deutschen
-   confirm = ungeprüfte & veraltete als „passt“ bestätigen (ohne Übersetzung) */
-function pg_tr_sync($SCHEMA, $key, $scope = '', $mode = 'auto', $ips = [], $budget = 15){
-  @set_time_limit($budget + 40);
-  $t0 = microtime(true);
+   confirm = ungeprüfte & veraltete als „passt“ bestätigen (ohne Übersetzung)
+   $manual  = von Hand angestoßen (Übersetzungs-Ansicht): auch während einer Pause versuchen, nichts überspringen
+   $exclude = Texte, die in diesem Durchgang schon nicht gingen (kein zweiter Versuch im selben Durchgang) */
+function pg_tr_sync($SCHEMA, $key, $scope = '', $mode = 'auto', $ips = [], $budget = 15, $manual = false, $exclude = []){
+  @set_time_limit($budget + 45);
+  $deadline = microtime(true) + $budget;
   $st = pg_tr_state($SCHEMA, $key, $scope);
+  $run = pg_tr_run();
+  $skip = ($mode === 'auto' && !$manual) ? pg_tr_skip_active($run) : [];
+  $open = function ($leaves) use ($skip) {
+    $n = 0; foreach ($leaves as $l) if (($l['status'] === 'outdated' || $l['status'] === 'missing') && !isset($skip[$l['h']])) $n++;
+    return $n;
+  };
+  if ($mode !== 'confirm' && !$manual && pg_tr_paused($run)) {               // Dienst macht Pause → nicht fragen
+    return ['ok' => true, 'done' => 0, 'work' => 0, 'failed' => 0, 'paused' => true, 'until' => (int) $run['pause_until'], 'kind' => (string) ($run['kind'] ?? ''),
+            'count' => $st['count'], 'pending' => $open($st['leaves']), 'texts' => []];
+  }
   $want = array_flip(array_map('strval', (array) $ips));
+  $ex = array_flip(array_map('strval', (array) $exclude));
   $todo = [];
   foreach ($st['leaves'] as $l) {
+    if (isset($ex[$l['ip']])) continue;
     if ($mode === 'force') { if (isset($want[$l['ip']])) $todo[] = $l; }
     elseif ($mode === 'confirm') { if ($l['status'] === 'unchecked' || $l['status'] === 'outdated') $todo[] = $l; }
-    elseif ($l['status'] === 'outdated' || $l['status'] === 'missing') $todo[] = $l;
+    elseif (($l['status'] === 'outdated' || $l['status'] === 'missing') && !isset($skip[$l['h']])) $todo[] = $l;
   }
-  $res = []; $failed = 0;
+  $res = []; $failed = 0; $work = 0; $err = null; $rejected = []; $rejIps = []; $fine = [];
   foreach ($todo as $l) {
     if ($mode === 'confirm') { $res[$l['ip']] = [null, $l['h']]; continue; }
-    if (microtime(true) - $t0 > $budget) break;
-    $en = pg_translate_try($l['de']);
-    if ($en === null) { $failed++; if ($failed >= 2) break; continue; }
-    $res[$l['ip']] = [$en, $l['h']];
+    if (microtime(true) > $deadline) break;
+    $en = pg_translate_try($l['de'], 'de', 'en', $deadline);
+    $work += (int) ($GLOBALS['pg_tr_work'] ?? 0);
+    if ($en === null) {
+      $e = $GLOBALS['pg_tr_err'] ?? ['kind' => 'reject', 'detail' => ''];
+      if ($e['kind'] === 'time') break;                                      // Zeit um – der nächste Lauf macht mit dem Zwischenspeicher weiter
+      $failed++;
+      if ($e['kind'] === 'reject') { $rejected[$l['h']] = (string) $e['detail']; $rejIps[] = $l['ip']; continue; }   // nur dieser Text
+      $err = $e; break;                                                      // Dienst bremst / Kontingent / nicht erreichbar → aufhören
+    }
+    $res[$l['ip']] = [$en, $l['h']]; $fine[] = $l['h'];
   }
+  if ($mode !== 'confirm' && ($res || $work || $err || $rejected)) pg_tr_note((bool) ($res || $work), $err, $rejected, $fine);
   if ($res) pg_tr_apply($SCHEMA, $key, function ($st2, &$aligned, &$src) use ($res) {
     foreach ($st2['leaves'] as $l) {
       if (!isset($res[$l['ip']])) continue;
@@ -3543,32 +3772,42 @@ function pg_tr_sync($SCHEMA, $key, $scope = '', $mode = 'auto', $ips = [], $budg
   $after = pg_tr_state($SCHEMA, $key, $scope);
   $texts = [];
   foreach ($after['leaves'] as $l) if (isset($res[$l['ip']])) $texts[$l['ip']] = ['en' => $l['en'], 'status' => $l['status'], 'h' => $l['h']];
-  return ['ok' => true, 'done' => count($res), 'failed' => $failed, 'unavailable' => $failed >= 2 || ($failed > 0 && !$res),
-          'count' => $after['count'], 'pending' => $after['count']['outdated'] + $after['count']['missing'], 'texts' => $texts];
+  $now = pg_tr_run();
+  return ['ok' => true, 'done' => count($res), 'work' => $work, 'failed' => $failed, 'unavailable' => (bool) $err,
+          'kind' => $err['kind'] ?? '', 'until' => $err ? (int) ($now['pause_until'] ?? 0) : 0, 'why' => $err ? pg_tr_why($err['kind'], (int) ($now['pause_until'] ?? 0)) : '',
+          'skipped' => count($rejected), 'rejected' => $rejIps, 'count' => $after['count'], 'pending' => $open($after['leaves']), 'texts' => $texts];
 }
 
-/* Überblick je Sammlung (nur Bereiche mit übersetzbarem Text, die der Nutzer bearbeiten darf) */
+/* Überblick je Sammlung (nur Bereiche mit übersetzbarem Text, die der Nutzer bearbeiten darf).
+   skipped = Texte, die sich gerade nicht automatisch übersetzen lassen (bitte von Hand) */
 function pg_tr_report($SCHEMA){
   $rows = [];
+  $skip = pg_tr_skip_active(pg_tr_run());
   foreach ($SCHEMA as $k => $coll) {
     if (empty($coll['file']) || !pg_can($k)) continue;
-    $c = pg_tr_state($SCHEMA, $k)['count'];
+    $st = pg_tr_state($SCHEMA, $k);
+    $c = $st['count'];
     if ($c['total'] === 0) continue;
+    $c['skipped'] = 0;
+    if ($skip) foreach ($st['leaves'] as $l) if (($l['status'] === 'outdated' || $l['status'] === 'missing') && isset($skip[$l['h']])) $c['skipped']++;
     $rows[$k] = ['label' => $coll['label'], 'icon' => $coll['icon'] ?? '', 'pct' => (int) floor($c['ok'] / $c['total'] * 100)] + $c;
   }
   return $rows;
 }
-/* Was muss im Hintergrund nachgezogen werden? (zwischengespeichert, solange sich keine Datei ändert) */
+/* Was muss im Hintergrund nachgezogen werden? (zwischengespeichert, solange sich keine Datei ändert)
+   Macht der Dienst gerade Pause, wird im Hintergrund nichts angestoßen. */
 function pg_tr_pending_all($SCHEMA){
+  $run = pg_tr_run();
+  if (pg_tr_paused($run)) return [];
   $sig = '';
   foreach ($SCHEMA as $k => $coll) {
     if (empty($coll['file'])) continue;
     foreach ([$coll['file'], pg_lang_file($coll['file'], 'en')] as $f) $sig .= $k . (is_file($f) ? filemtime($f) . ':' . filesize($f) : '-') . '|';
   }
-  $sig = md5($sig . pg_current_email());
+  $sig = md5($sig . json_encode($run['skip'] ?? []) . pg_current_email());
   if (($_SESSION['pg_tr_pend']['sig'] ?? '') === $sig) return $_SESSION['pg_tr_pend']['rows'];
   $rows = [];
-  foreach (pg_tr_report($SCHEMA) as $k => $r) if ($r['outdated'] + $r['missing'] > 0) $rows[$k] = $r['outdated'] + $r['missing'];
+  foreach (pg_tr_report($SCHEMA) as $k => $r) { $n = $r['outdated'] + $r['missing'] - $r['skipped']; if ($n > 0) $rows[$k] = $n; }
   $_SESSION['pg_tr_pend'] = ['sig' => $sig, 'rows' => $rows];
   return $rows;
 }

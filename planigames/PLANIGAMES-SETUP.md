@@ -113,6 +113,36 @@ für `data/` und `media/` ggf. **775**.
   `design/website-redesign/tailwind/` (nur nötig, wenn neue Tailwind-Klassen
   dazukommen).
 
+### FRONTLINERS – Nachrichten & Challenges direkt ins Spiel (neu)
+
+Im Admin unter **Spielbetrieb → FRONTLINERS** (nur für Inhaber):
+
+- **Posteingang:** Nachrichten mit Geschenken (Geld, XP, Tarnmuster, Titel,
+  Visitenkarte, Uniform, Fahrzeug-Tarnung, Waffe, Aufsatz) an alle, neue,
+  erfahrene, zurückkehrende oder bestimmte Spieler (Steam-IDs) – Englisch und
+  Deutsch, mit Start/Ende und Vorschau. *Veröffentlichen*, *Als Entwurf speichern*,
+  *Duplizieren*, *Zurückziehen*. Die Knöpfe „Englisch aus Deutsch“ / „Deutsch aus
+  Englisch“ füllen die andere Sprache maschinell vor (bitte kurz prüfen).
+- **Challenges:** eingebaute Tages-, Wochen- und Season-Challenges ändern,
+  abschalten oder zurücksetzen; eigene anlegen. Vor dem Veröffentlichen wird alles
+  nach den Regeln des Spiels geprüft (Fehler und Warnungen erscheinen über dem
+  Formular).
+- **Season:** Name (EN/DE) ändern ohne Fortschrittsverlust; *Neue Season starten*
+  setzt den Season-Fortschritt **aller Spieler** zurück (mit Bestätigung).
+- **Katalog & Schnittstelle:** Nach jedem Spiel-Update die `catalog.json` aus dem
+  FRONTLINERS-Dashboard (Seite *INBOX* → *EXPORT FOR THE WEBSITE*) hier hochladen –
+  sie liefert die Auswahllisten. Bis dahin gilt der mitgelieferte Katalog (0.7.1).
+- Das Spiel holt `https://planigames.com/frontliners/news.json` und
+  `…/challenges.json` beim Start und alle 10 Minuten. Die Dateien liegen sicher in
+  `data/` (werden beim Hochladen nie überschrieben, sind im Backup) und werden über
+  `frontliners/feed.php` ausgeliefert.
+- **Hochladen:** den neuen Ordner **`frontliners/`** mit hochladen – inklusive der
+  versteckten Datei **`frontliners/.htaccess`** (im FTP-Programm „versteckte Dateien
+  anzeigen“). Danach im Admin unter *Katalog & Schnittstelle* auf „Ansehen“ klicken:
+  Vor dem ersten Veröffentlichen kommt „not published yet“, danach die Datei.
+- Erst das **nächste Spiel-Update** liest Challenges und deutsche Texte von der
+  Website. Ab dann braucht es für Nachrichten und Challenges kein Update mehr.
+
 ---
 
 ## Der „Website-Builder" für Game-Seiten
@@ -174,8 +204,18 @@ Gut zu wissen:
   Absätze), werden als veraltet markiert und neu übersetzt.
 - **Gleich in allen Sprachen:** Spielname, Studio-Name, Personennamen, E-Mail-
   Adressen, Links, Bilder, Farben, Zahlen/Jahreszahlen und der Seitenaufbau.
-- Ist der Übersetzungsdienst nicht erreichbar (z. B. Tageskontingent), bleibt es
-  beim deutschen Text – später geht es automatisch weiter.
+- **Übersetzungsdienst (MyMemory, kostenlos):** Der Admin bündelt Zeilen zu wenigen
+  Anfragen, wartet kurz, wenn der Dienst bremst, und merkt sich schon übersetzte
+  Absätze (`data/i18n-cache.json`) – nach einer Änderung wird nur der geänderte
+  Absatz neu übersetzt. Bremst der Dienst dauerhaft oder ist das Tageskontingent
+  aufgebraucht, macht das automatische Nachziehen **still** Pause (5 Min. bis
+  6 Std., beim Kontingent bis zur genannten Uhrzeit) – ohne Hinweis bei jedem
+  Seitenaufruf. Grund und Uhrzeit stehen in der Übersetzungs-Ansicht; mit
+  „Veraltete & fehlende übersetzen“ lässt es sich jederzeit selbst anstoßen.
+  Bis dahin zeigt die Website den deutschen Text.
+- Lässt sich ein einzelner Text nicht automatisch übersetzen, wird er 24 Std.
+  übersprungen und in der Übersetzungs-Ansicht (und im Cockpit) als „bitte von
+  Hand“ markiert.
 
 ---
 

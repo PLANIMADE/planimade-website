@@ -2048,11 +2048,16 @@
         for (let round = 0; round < 60; round++) {
           const j = await trCall("tr_sync", { collection: key, scope: "", mode: "auto" });
           if (j.busy) break outer;                                   // läuft bereits (z. B. anderer Tab)
-          if (!j.ok) { toast(j.error || "Englisch konnte nicht nachgezogen werden.", "err", 6000); break outer; }
+          if (!j.ok) {                                               // echter Fehler: höchstens einmal je Sitzung melden
+            let seen = false; try { seen = sessionStorage.getItem("pg-tr-err") === "1"; sessionStorage.setItem("pg-tr-err", "1"); } catch (e) {}
+            if (!seen) toast(j.error || "Englisch konnte nicht nachgezogen werden.", "err", 6000);
+            break outer;
+          }
           done += j.done || 0;
           trPill(`Englisch wird nachgezogen … ${Math.min(done, total)} / ${total}`);
-          if (j.unavailable) { toast("Übersetzungsdienst gerade nicht erreichbar – die Website zeigt solange den deutschen Text. Es geht später automatisch weiter.", "info", 7000); break outer; }
-          if (!j.pending || !j.done) break;
+          // Dienst bremst oder macht Pause: still aufhören – es geht später von selbst weiter (Stand in der Übersetzungs-Ansicht)
+          if (j.paused || j.unavailable) break outer;
+          if (!j.pending || !(j.done || j.work)) break;
         }
       }
     } finally {
@@ -2222,21 +2227,24 @@
       let queue = mode === "force" ? rows.map((r) => r.dataset.ip) : [];
       const total = mode === "force" ? queue.length : Number(form.dataset.run || 0);
       let done = 0, first = true, busy = 0, failed = "";
+      const ex = new Set();                                   // ließ sich in diesem Durchgang nicht übersetzen → nicht noch einmal
       ui.update(0, total);
       while (!ui.stop) {
-        const payload = { collection: key, scope, mode };
+        const payload = { collection: key, scope, mode, manual: "1" };
+        if (ex.size) payload.ex = [...ex];
         if (mode === "force") { if (!queue.length) break; payload.ips = queue.slice(0, 30); if (first) payload.first = "1"; }
         const j = await trCall("tr_sync", payload);
         if (j.busy) { if (++busy > 6) { failed = "busy"; break; } await trSleep(2500); continue; }
         first = false;
         if (!j.ok) { failed = "err"; break; }
         done += j.done || 0;
-        if (mode === "force") { const got = new Set(Object.keys(j.texts || {})); queue = queue.filter((ip) => !got.has(ip)); }
+        (j.rejected || []).forEach((ip) => ex.add(ip));
+        if (mode === "force") { const got = new Set(Object.keys(j.texts || {})); queue = queue.filter((ip) => !got.has(ip) && !ex.has(ip)); }
         ui.update(done, total || done + (j.pending || 0));
         if (j.unavailable) { failed = "unavail"; break; }
         if (mode === "confirm") break;
-        if (mode === "auto" && (!j.pending || !j.done)) break;
-        if (mode === "force" && !j.done) break;
+        if (mode === "auto" && (!j.pending || !(j.done || j.work))) break;
+        if (mode === "force" && !(j.done || j.work)) break;
       }
       ui.close();
       const u = new URL(location.href);
@@ -2635,4 +2643,142 @@
     if (b) { e.preventDefault(); mbTest(b.dataset.mbTest, b); }
   });
   { const auto = document.querySelector("[data-mb-autotest]"); if (auto) mbTest(auto.dataset.mbAutotest, auto.querySelector("[data-mb-test]")); }
+
+  /* =========================================================
+     FRONTLINERS – Posteingang & Challenges (Vorschau, Zähler, Zielgruppe, Bestätigungen)
+     ========================================================= */
+  (function frontliners() {
+    const root = document.querySelector("[data-fl]");
+    if (!root) return;
+    let cat = {};
+    try { cat = JSON.parse((document.getElementById("fl-cat") || {}).textContent || "{}"); } catch (e) { cat = {}; }
+    const names = cat.names || {};
+    const $$ = (s, el = root) => [...el.querySelectorAll(s)];
+
+    // Bestätigung vor folgenreichen Aktionen (erst nach der Formular-Prüfung des Browsers)
+    root.addEventListener("submit", (e) => {
+      const b = e.submitter;
+      if (b && b.dataset.flConfirm && !confirm(b.dataset.flConfirm)) e.preventDefault();
+    });
+    // „Andere Id eintippen …“
+    $$("[data-fl-pick]").forEach((w) => {
+      const sel = w.querySelector("select"), other = w.querySelector("[data-fl-other]");
+      if (!sel || !other) return;
+      sel.addEventListener("change", () => { const on = sel.value === "__other"; other.hidden = !on; if (on) other.focus(); });
+    });
+    // Liste filtern (Alle / Live / Geplant / Entwürfe / Archiv)
+    const ff = root.querySelector("[data-fl-filter]");
+    if (ff) ff.addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-ff]"); if (!b) return;
+      ff.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+      $$(".fl-rows li[data-ff]").forEach((li) => { li.hidden = !!b.dataset.ff && li.dataset.ff !== b.dataset.ff; });
+    });
+    // Katalog-Datei: gewählten Namen zeigen
+    $$(".fl-file input[type=file]").forEach((inp) => inp.addEventListener("change", () => {
+      const sp = inp.nextElementSibling; if (sp && inp.files[0]) sp.lastChild.textContent = inp.files[0].name;
+    }));
+    // Fehlerkasten nach dem Neuladen sichtbar machen
+    const iss = root.querySelector("[data-fl-issues].is-err");
+    if (iss) iss.scrollIntoView({ block: "center" });
+
+    const form = root.querySelector("[data-fl-form]");
+    if (!form) return;
+    const val = (n) => { const el = form.querySelector(`[name="${n}"]`); return el ? String(el.value || "") : ""; };
+    const pick = (n) => { const v = val(n); return v === "__other" ? val(n + "__id").trim() : v; };
+    const len = (s) => [...String(s || "")].length;
+    // Ungespeicherte Änderungen nicht verlieren
+    let dirty = false, sending = false;
+    form.addEventListener("input", () => { dirty = true; });
+    form.addEventListener("change", () => { dirty = true; });
+    form.addEventListener("submit", (e) => { if (!e.defaultPrevented) sending = true; });
+    addEventListener("beforeunload", (e) => { if (dirty && !sending) { e.preventDefault(); e.returnValue = ""; } });
+    // Zeichen zählen
+    $$("[data-fl-count]", form).forEach((c) => {
+      const inp = form.querySelector(`[name="${c.dataset.flCount}"]`); if (!inp) return;
+      const max = Number(c.dataset.max || 0);
+      const upd = () => { const n = len(inp.value); c.textContent = n + "/" + max; c.classList.toggle("over", n > max); };
+      inp.addEventListener("input", upd); upd();
+    });
+    // Challenges: Season-Hinweis je nach Periode
+    const per = form.querySelector('select[name="period"]'), sn = form.querySelector("[data-fl-seasonnote]");
+    if (per && sn) per.addEventListener("change", () => { sn.hidden = per.value !== "season"; });
+    // Zielgruppe: passende Zusatzfelder zeigen
+    const aud = () => { const r = form.querySelector('[name="audience"]:checked'); return r ? r.value : "everyone"; };
+    const syncAud = () => { const a = aud(); $$("[data-fl-aud]", form).forEach((x) => { x.hidden = !x.dataset.flAud.split(",").includes(a); }); };
+    if (form.querySelector('[name="audience"]')) { form.addEventListener("change", (e) => { if (e.target.name === "audience") syncAud(); }); syncAud(); }
+    const ids = form.querySelector('[name="steamIds"]'), idc = form.querySelector("[data-fl-ids]");
+    const idList = () => (ids ? ids.value.split(/[\s,;]+/).filter(Boolean) : []);
+    if (ids && idc) {
+      const upd = () => { const l = idList(), bad = l.filter((x) => !/^\d{17}$/.test(x)).length; idc.textContent = l.length + "/500" + (bad ? " · " + bad + " ungültig" : ""); idc.classList.toggle("over", bad > 0 || l.length > 500); };
+      ids.addEventListener("input", upd); upd();
+    }
+    // Übersetzungshilfe: die andere Sprache automatisch füllen (zum Prüfen)
+    $$("[data-fl-tr]", form).forEach((btn) => btn.addEventListener("click", async () => {
+      const [from, to] = btn.dataset.flTr.split(">");
+      const keys = (btn.dataset.flFields || "").split(",").filter(Boolean);
+      const src = (k) => (from === "en" ? k : "de_" + k), dst = (k) => (to === "en" ? k : "de_" + k);
+      const fd = new FormData(); fd.append("csrf", csrf()); fd.append("from", from);
+      let any = false, filled = false;
+      keys.forEach((k) => { const v = val(src(k)); if (v.trim()) { fd.append(`t[${k}]`, v); any = true; if (val(dst(k)).trim()) filled = true; } });
+      if (!any) { toast(from === "en" ? "Erst den englischen Text eintragen." : "Erst den deutschen Text eintragen.", "info", 3500); return; }
+      if (filled && !confirm(to === "en" ? "Vorhandenen englischen Text ersetzen?" : "Vorhandenen deutschen Text ersetzen?")) return;
+      btn.disabled = true; btn.classList.add("busy");
+      try {
+        const r = await fetch("index.php?action=fl_tr", { method: "POST", body: fd, headers: { "X-Requested-With": "fetch" } });
+        const j = await readJson(r);
+        if (!j.ok) { toast(j.error || "Übersetzen fehlgeschlagen.", "err", 6000); return; }
+        Object.entries(j.t || {}).forEach(([k, v]) => {
+          const el = form.querySelector(`[name="${dst(k)}"]`);
+          if (el && v) { el.value = v; el.dispatchEvent(new Event("input", { bubbles: true })); }
+        });
+        toast("Übersetzt – bitte kurz prüfen.", "ok", 2500);
+      } catch (e) { toast("Keine Verbindung zum Server.", "err", 5000); }
+      finally { btn.disabled = false; btn.classList.remove("busy"); }
+    }));
+    // Vorschau „wie im Spiel“ (Posteingang)
+    const pv = form.querySelector("[data-fl-preview]");
+    if (!pv) return;
+    let lang = "en";
+    const fmt = (n) => Number(n || 0).toLocaleString("en-US");
+    const fmtDate = (v) => { const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(v); return m ? `${m[3]}.${m[2]}.${m[1]} ${m[4]}:${m[5]}` : v; };
+    const reward = () => {
+      const p = [];
+      if (Number(val("cash")) > 0) p.push("$" + fmt(val("cash")));
+      if (Number(val("xp")) > 0) p.push(fmt(val("xp")) + " XP");
+      [["giftCamo", "camos", "CAMO"], ["giftTitle", "titles", "TITLE"], ["giftCard", "cards", "CARD"], ["giftUniform", "uniforms", "UNIFORM"],
+       ["giftVehicleCamo", "vehicleCamos", "VEHICLE CAMO"], ["giftWeapon", "", ""]].forEach(([k, list, word]) => {
+        const v = pick(k); if (!v) return;
+        const nm = list ? (names[list] || {})[v] : (cat.weapons || {})[v];
+        p.push(((nm || v) + (word ? " " + word : "")).toUpperCase());
+      });
+      const at = pick("att");
+      if (at) { const w = pick("attWeapon"); p.push(((w ? ((cat.weapons || {})[w] || w) + " " : "") + ((cat.attachments || {})[at] || at)).toUpperCase()); }
+      return p.join(" + ");
+    };
+    const q = (k) => pv.querySelector(`[data-pv="${k}"]`);
+    const render = () => {
+      const de = lang === "de";
+      const t = (de && val("de_title").trim()) || val("title");
+      const own = ((de && val("de_reward").trim()) || val("reward")).trim();
+      const rw = own || reward();
+      q("title").textContent = (t.trim() || (de ? "Titel" : "Title")).toUpperCase();
+      q("body").textContent = (de && val("de_body").trim()) || val("body");
+      q("rwbox").hidden = !rw;
+      q("reward").textContent = rw;
+      q("rwl").textContent = de ? "BELOHNUNG" : "REWARD";
+      q("claim").textContent = rw ? (de ? "ABHOLEN" : "CLAIM") : "OK";
+      const a = aud();
+      const at = { everyone: "Für alle Spieler", new: `Für neue Spieler (unter ${val("hours") || 0} Spielstunden)`, veterans: `Für erfahrene Spieler (ab ${val("hours") || 0} Spielstunden)`,
+                   back: `Für Rückkehrer (${val("days") || 0} Tage nicht gespielt)`, players: `Für ${idList().length} bestimmte Spieler` }[a] || "";
+      const fa = root.querySelector('[data-pv="aud"]'), fw = root.querySelector('[data-pv="when"]');
+      if (fa) fa.textContent = at;
+      const s = val("start"), en = val("end");
+      if (fw) fw.textContent = (s ? "Ab " + fmtDate(s) : "Sofort") + (en ? " bis " + fmtDate(en) : ", ohne Ende") + " (Ortszeit des Spielers)";
+    };
+    $$("[data-fl-plang]").forEach((b) => b.addEventListener("click", () => {
+      lang = b.dataset.flPlang; $$("[data-fl-plang]").forEach((x) => x.classList.toggle("on", x === b)); render();
+    }));
+    form.addEventListener("input", render); form.addEventListener("change", render);
+    render();
+  })();
 })();

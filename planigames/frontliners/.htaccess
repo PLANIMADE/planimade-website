@@ -1,0 +1,15 @@
+# FRONTLINERS – Schnittstelle fürs Spiel
+#   https://planigames.com/frontliners/news.json        (Posteingang)
+#   https://planigames.com/frontliners/challenges.json  (Challenges)
+# Die Inhalte schreibt der Admin (Spielbetrieb → FRONTLINERS) nach data/ – hier werden sie nur ausgeliefert.
+# So bleiben sie beim Hochladen der Website unangetastet und sind im Backup enthalten.
+Options -Indexes
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteRule ^(news|challenges)\.json$ feed.php?f=$1 [L,QSA]
+  RewriteRule ^feed\.php$ - [L]
+  # /frontliners/ selbst → zur Spielseite
+  RewriteRule ^$ /game.php?slug=frontliners [R=302,L]
+  # alles andere gibt es hier nicht
+  RewriteRule ^ - [R=404,L]
+</IfModule>

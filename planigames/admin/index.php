@@ -329,8 +329,13 @@ if (in_array($action, ['tr_save', 'tr_sync', 'tr_one', 'tr_settings'], true)) {
     $hit = null;
     foreach (pg_tr_state($SCHEMA, $key, $scope)['leaves'] as $l) if ($l['ip'] === $ip) { $hit = $l; break; }
     if (!$hit) $fail(404, 'Text nicht gefunden – bitte Seite neu laden.');
-    $en = pg_translate_try($hit['de']);
-    exit(json_encode($en === null ? ['ok' => false, 'error' => 'Der Übersetzungsdienst ist gerade nicht erreichbar. Bitte später erneut versuchen.']
+    @set_time_limit(70);
+    $en = pg_translate_try($hit['de'], 'de', 'en', microtime(true) + 25);
+    $err = $en === null ? ($GLOBALS['pg_tr_err'] ?? ['kind' => 'offline', 'detail' => '']) : null;
+    if ($en !== null || $err['kind'] !== 'time') pg_tr_note($en !== null || (int) ($GLOBALS['pg_tr_work'] ?? 0) > 0, $err && $err['kind'] !== 'reject' ? $err : null,
+                                                          $err && $err['kind'] === 'reject' ? [$hit['h'] => (string) $err['detail']] : [], $en !== null ? [$hit['h']] : []);
+    $until = (int) (pg_tr_run()['pause_until'] ?? 0);
+    exit(json_encode($en === null ? ['ok' => false, 'kind' => $err['kind'], 'error' => pg_tr_why($err['kind'], $until)]
                                   : ['ok' => true, 'en' => $en, 'h' => $hit['h']], JSON_UNESCAPED_UNICODE));
   }
   // tr_sync: nur ein Lauf gleichzeitig (z. B. zwei offene Tabs)
@@ -338,7 +343,7 @@ if (in_array($action, ['tr_save', 'tr_sync', 'tr_one', 'tr_settings'], true)) {
   if ($lk && !flock($lk, LOCK_EX | LOCK_NB)) exit(json_encode(['ok' => true, 'busy' => true]));
   $mode = in_array($_POST['mode'] ?? '', ['auto', 'force', 'confirm'], true) ? $_POST['mode'] : 'auto';
   if ($mode === 'force' && !empty($_POST['first'])) pg_backup_write('safety');   // vor „Alles neu übersetzen“ sichern
-  $res = pg_tr_sync($SCHEMA, $key, $scope, $mode, (array) ($_POST['ips'] ?? []), 14);
+  $res = pg_tr_sync($SCHEMA, $key, $scope, $mode, (array) ($_POST['ips'] ?? []), 14, !empty($_POST['manual']), (array) ($_POST['ex'] ?? []));
   if ($res['done'] > 0) pg_log_activity($mode === 'confirm' ? 'Übersetzung bestätigt' : 'Automatisch übersetzt', $SCHEMA[$key]['label'] . ' (EN · ' . $res['done'] . ' Text' . ($res['done'] === 1 ? '' : 'e') . ')');
   if ($lk) { flock($lk, LOCK_UN); fclose($lk); }
   exit(json_encode($res, JSON_UNESCAPED_UNICODE));
@@ -1386,6 +1391,47 @@ if (($_GET['view'] ?? '') === 'presskit') {
   exit;
 }
 
+/* ---- FRONTLINERS: Posteingang & Challenges fürs Spiel (nur Inhaber) ---- */
+if ($action === 'fl' || ($_GET['view'] ?? '') === 'frontliners') {
+  // Schutz wie im FRONTLINERS-Handoff: nicht in fremde Seiten einbetten, Formulare nur an uns
+  header('X-Frame-Options: DENY');
+  header("Content-Security-Policy: frame-ancestors 'none'; form-action 'self'; base-uri 'self'; object-src 'none'");
+  header('Referrer-Policy: same-origin');
+}
+// Übersetzungshilfe im FRONTLINERS-Formular (Englisch ↔ Deutsch, gleicher Dienst & Zwischenspeicher wie die Website)
+if ($action === 'fl_tr') {
+  header('Content-Type: application/json; charset=utf-8');
+  if (!pg_is_owner()) { http_response_code(403); exit('{"ok":false,"error":"Keine Berechtigung."}'); }
+  if ($_SERVER['REQUEST_METHOD'] !== 'POST') { http_response_code(405); exit('{"ok":false,"error":"Nur per Formular."}'); }
+  pg_csrf_check();
+  session_write_close();
+  @set_time_limit(70);
+  $from = ($_POST['from'] ?? '') === 'en' ? 'en' : 'de'; $to = $from === 'en' ? 'de' : 'en';
+  $out = []; $deadline = microtime(true) + 30;
+  foreach (array_slice((array) ($_POST['t'] ?? []), 0, 6, true) as $k => $txt) {
+    $k = preg_replace('/[^a-z_]/', '', (string) $k); $txt = mb_substr((string) $txt, 0, 4000);
+    if ($k === '') continue;
+    if (trim($txt) === '') { $out[$k] = ''; continue; }
+    $r = pg_translate_try($txt, $from, $to, $deadline);
+    if ($r === null) { $e = $GLOBALS['pg_tr_err'] ?? ['kind' => 'offline']; exit(json_encode(['ok' => false, 'error' => pg_tr_why($e['kind'], (int) ($e['until'] ?? 0))], JSON_UNESCAPED_UNICODE)); }
+    $out[$k] = $r;
+  }
+  exit(json_encode(['ok' => true, 't' => (object) $out], JSON_UNESCAPED_UNICODE));
+}
+if ($action === 'fl') {
+  if (!pg_is_owner()) { http_response_code(403); exit('Keine Berechtigung.'); }
+  if ($_SERVER['REQUEST_METHOD'] !== 'POST') { header('Location: index.php?view=frontliners'); exit; }
+  pg_csrf_check();
+  require_once __DIR__ . '/view-frontliners.php';
+  pg_fl_post();
+}
+if (($_GET['view'] ?? '') === 'frontliners') {
+  if (!pg_is_owner()) { header('Location: index.php'); exit; }
+  require_once __DIR__ . '/view-frontliners.php';
+  pg_fl_view($SCHEMA);
+  exit;
+}
+
 /* ---- Medien-Bibliothek (alle eingeloggten) ---- */
 if (($_GET['view'] ?? '') === 'media') {
   if (!pg_logged_in()) { header('Location: index.php'); exit; }
@@ -1991,11 +2037,13 @@ foreach ($i18n as $k => $r) $i18n[$k]['open'] = $r['outdated'] + $r['missing'] +
 $gaps = array_filter($i18n, fn($r) => $r['open'] > 0);
 uasort($gaps, fn($a, $b) => $b['open'] <=> $a['open']);
 $trAuto = !empty(pg_tr_settings()['auto']);
+// bei automatischem Nachziehen nur melden, was wirklich jemand ansehen muss (ungeprüfte Altbestände, Texte für Handarbeit)
+foreach ($gaps as $k => $r) $gaps[$k]['need'] = $trAuto ? $r['unchecked'] + (int) ($r['skipped'] ?? 0) : $r['open'];
+uasort($gaps, fn($a, $b) => $b['need'] <=> $a['need']);
 foreach (array_slice($gaps, 0, 2, true) as $k => $r) {
-  // bei automatischem Nachziehen nur melden, was wirklich jemand ansehen muss (ungeprüfte Altbestände)
-  $need = $trAuto ? $r['unchecked'] : $r['open'];
-  if (!$need) continue;
-  $bits = array_filter([!$trAuto && $r['outdated'] ? $r['outdated'] . ' veraltet' : '', !$trAuto && $r['missing'] ? $r['missing'] . ' fehlen' : '', $r['unchecked'] ? $r['unchecked'] . ' ungeprüft' : '']);
+  if (!$r['need']) continue;
+  $bits = array_filter([!$trAuto && $r['outdated'] ? $r['outdated'] . ' veraltet' : '', !$trAuto && $r['missing'] ? $r['missing'] . ' fehlen' : '', $r['unchecked'] ? $r['unchecked'] . ' ungeprüft' : '',
+                        $trAuto && !empty($r['skipped']) ? $r['skipped'] . ' von Hand übersetzen' : '']);
   $todo[] = ['globe', 'info', $r['label'] . ': Englisch prüfen', implode(' · ', $bits), 'index.php?collection=' . rawurlencode($k) . '&lang=en', 'Ansehen'];
 }
 if ($me && !pg_user_has_2fa($me)) $todo[] = ['shield', 'warn', 'Zwei-Faktor-Anmeldung aktivieren', 'schützt dein Konto zusätzlich zum Passwort', 'index.php?view=account', 'Einrichten'];

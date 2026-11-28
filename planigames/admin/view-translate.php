@@ -17,12 +17,32 @@ function pg_tr_status_info($st, $stale = false){
   ][$st];
 }
 
+/* Ruhige Statuszeile, wenn das automatische Nachziehen gerade Pause macht (statt Hinweisen bei jedem Seitenaufruf) */
+function pg_tr_service_note($run, $auto){
+  $until = (int) ($run['pause_until'] ?? 0);
+  if (!$auto || $until <= time()) return '';
+  $t = date('H:i', $until) . ' Uhr' . (date('Y-m-d', $until) !== date('Y-m-d') ? ' (' . date('d.m.', $until) . ')' : '');
+  $why = [
+    'throttle' => 'Der kostenlose Übersetzungsdienst bremst gerade (zu viele Anfragen).',
+    'quota'    => 'Das Tageskontingent des kostenlosen Übersetzungsdienstes ist aufgebraucht.',
+    'offline'  => 'Der Server erreicht den Übersetzungsdienst gerade nicht.',
+    'blocked'  => 'Der Übersetzungsdienst lehnt Anfragen gerade ab.',
+  ][$run['kind'] ?? ''] ?? 'Der Übersetzungsdienst ist gerade nicht verfügbar.';
+  $det = trim((string) ($run['detail'] ?? ''));
+  $det = in_array($run['kind'] ?? '', ['offline', 'blocked'], true) && $det !== '' ? ' <small>(' . pg_h($det) . ')</small>' : '';
+  return '<p class="tr-svc" data-tr-svc>' . pg_icon('clock') . '<span><b>Automatisches Nachziehen macht Pause bis ca. ' . pg_h($t) . '.</b> '
+       . pg_h($why) . $det . ' Danach geht es von selbst weiter – die Website zeigt so lange den deutschen Text. '
+       . 'Du kannst es mit „Veraltete &amp; fehlende übersetzen“ auch jetzt selbst anstoßen.</span></p>';
+}
+
 /* $opts: back (Rücksprung nach dem Speichern), form_id, hide_head (Kopf weglassen) */
 function pg_tr_view($SCHEMA, $key, $scope = '', $opts = []){
   $GLOBALS['pg_tr_view_active'] = true;                  // auf dieser Seite kein Hintergrund-Abgleich
   $st = pg_tr_state($SCHEMA, $key, $scope);
   $c = $st['count'];
   $auto = !empty(pg_tr_settings()['auto']);
+  $trRun = pg_tr_run();
+  $skipAct = pg_tr_skip_active($trRun);                  // ließ sich gerade nicht automatisch übersetzen
   $todo = $c['outdated'] + $c['missing'] + $c['unchecked'];
   $run = $c['outdated'] + $c['missing'];
   $pct = $c['total'] ? (int) floor($c['ok'] / $c['total'] * 100) : 100;
@@ -35,7 +55,9 @@ function pg_tr_view($SCHEMA, $key, $scope = '', $opts = []){
     $n = (int) $_GET['trdone'];
     $fail = (string) ($_GET['trfail'] ?? '');
     if ($n > 0 || $fail === '') $h .= '<div class="flash ok">' . ($n > 0 ? '✓ ' . $n . ' Text' . ($n === 1 ? '' : 'e') . ' aktualisiert.' : '✓ Fertig – nichts mehr zu tun.') . '</div>';
-    $msg = ['unavail' => 'Der Übersetzungsdienst ist gerade nicht erreichbar (evtl. Tageskontingent erreicht). Bereits Übersetztes ist gespeichert – später einfach erneut starten.',
+    $rs = pg_tr_run();
+    $msg = ['unavail' => (!empty($rs['kind']) ? pg_tr_why($rs['kind'], (int) ($rs['pause_until'] ?? 0)) : 'Der Übersetzungsdienst ist gerade nicht erreichbar.')
+                         . ' Bereits Übersetztes ist gespeichert – der Rest folgt automatisch.',
             'busy' => 'Gerade läuft schon ein Abgleich (z. B. in einem anderen Tab). Bitte gleich noch einmal versuchen.',
             'err' => 'Beim Übersetzen ist ein Fehler aufgetreten. Bereits Übersetztes ist gespeichert.'][$fail] ?? '';
     if ($msg !== '') $h .= '<div class="flash err">' . pg_h($msg) . '</div>';
@@ -62,6 +84,7 @@ function pg_tr_view($SCHEMA, $key, $scope = '', $opts = []){
       . ($c['unchecked'] ? '<span class="tr-chip st-unchecked"><i></i>' . $c['unchecked'] . ' ungeprüft</span>' : '')
       . '<span class="tr-chip st-missing"><i></i>' . $c['missing'] . ' fehlen</span>'
       . '</div>'
+      . pg_tr_service_note($trRun, $auto)
       . '<div class="tr-acts">'
       . '<button type="button" class="btn-primary btn-sm" data-tr-run="auto"' . ($run ? '' : ' disabled') . '>' . pg_icon('refresh') . 'Veraltete &amp; fehlende übersetzen' . ($run ? ' (' . $run . ')' : '') . '</button>'
       . '<button type="button" class="btn btn-sm" data-tr-run="force"' . ($c['total'] ? '' : ' disabled') . '>' . pg_icon('spark') . 'Alles neu aus dem Deutschen übersetzen</button>'
@@ -110,7 +133,10 @@ function pg_tr_view($SCHEMA, $key, $scope = '', $opts = []){
             . '</span></div>'
             . $input
             . '<input type="hidden" name="trh[' . pg_h($ip) . ']" value="' . pg_h($l['h']) . '" data-tr-hash>'
-            . ($l['status'] !== 'ok' ? '<p class="tr-why">' . pg_h($sh) . '</p>' : '')
+            . ($l['status'] !== 'ok' && isset($skipAct[$l['h']])
+                ? '<p class="tr-why is-skip">' . pg_icon('alert') . 'Ließ sich nicht automatisch übersetzen' . ($skipAct[$l['h']] !== '' ? ' (' . pg_h($skipAct[$l['h']]) . ')' : '')
+                  . ' – bitte von Hand eintragen oder später „Neu übersetzen“ versuchen. Die Website zeigt solange den deutschen Text.</p>'
+                : ($l['status'] !== 'ok' ? '<p class="tr-why">' . pg_h($sh) . '</p>' : ''))
             . '</div></div>';
       }
       $h .= '</section>';

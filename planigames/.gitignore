@@ -26,3 +26,8 @@ data/vault_config.php
 data/backups/
 data/secret.php
 data/*.tmp
+data/frontliners.json
+data/frontliners-*.json
+data/i18n-cache.json
+data/i18n-run.json
+data/.*.lock
