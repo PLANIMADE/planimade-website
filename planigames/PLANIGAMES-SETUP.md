@@ -236,6 +236,25 @@ Gut zu wissen:
 
 ## Mails, Keys & Warteliste
 
+- **Postfach – Kopie (Cc/Bcc):** Beim Verfassen und Antworten blendet der Knopf
+  **„Cc/Bcc“** neben „An“ zwei Felder ein. Mehrere Adressen mit Komma (oder
+  Semikolon) trennen; auch „Name <adresse>“ wie aus Outlook kopiert geht. Cc sehen
+  alle Empfänger, Bcc (Blindkopie) niemand. Lehnt der Mailserver eine Adresse ab,
+  geht die Mail an niemanden raus und das Postfach sagt, welche Adresse es war.
+  Unter „Gesendet“ stehen Cc und Bcc mit dabei.
+- **Allen antworten:** Ging eine Mail an mehrere Leute (oder mit Cc), zeigt der
+  Lesebereich alle Empfänger und den Knopf **„Allen antworten“** – der Absender
+  kommt in „An“, alle anderen in „Cc“ (die eigenen Adressen nicht).
+- **Signatur bei Antworten:** Die Signatur steht direkt unter der neuen Antwort,
+  darunter erst der Verlauf („Am … schrieb …:“) – auch beim Weiterleiten und bei
+  Antworten auf Kontakt-Anfragen.
+- **Papierkorb:** Im Lesebereich **„Papierkorb“**, oder links in der Liste
+  Häkchen setzen (am Handy erst oben auf ✓ „Mehrere auswählen“) und **„In den
+  Papierkorb“**. Direkt danach geht **„Rückgängig“**; unter *Postfach →
+  Papierkorb* holt **„Wiederherstellen“** Nachrichten zurück in den Posteingang.
+  Es ist der Papierkorb-Ordner des Mailservers (derselbe wie im Webmailer und auf
+  dem Handy) – das Dashboard löscht nie endgültig. Gibt es noch keinen
+  Papierkorb-Ordner, legt das Dashboard „Trash“ an.
 - **Spiel-Karte in Mails:** Im Mail-Editor (Postfach, Newsletter, Warteliste)
   fügt der Button **„Spiel“** eine Karte mit Cover, Kurztext und großem
   Wishlist-Button ein. Der Button führt zum Link aus *Spiele → [Spiel] →

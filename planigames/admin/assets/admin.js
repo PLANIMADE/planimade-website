@@ -1872,21 +1872,30 @@
       composer.querySelectorAll("[data-fwd-size]").forEach((c) => c.addEventListener("change", renderAtts));
       renderAtts();
     }
+    // ---- Cc/Bcc einblenden ----
+    const ccBtn = composer.querySelector("[data-cc-toggle]");
+    const showCc = (focus) => {
+      composer.querySelectorAll("[data-cc-row]").forEach((r) => { r.hidden = false; });
+      if (ccBtn) ccBtn.hidden = true;
+      if (focus) composer.querySelector('[name="cc"]')?.focus();
+    };
+    if (ccBtn) ccBtn.addEventListener("click", () => showCc(true));
     // ---- Entwurf automatisch im Browser merken (pro Modus) ----
     const mode = composer.dataset.mode || "compose";
     const mbDraft = (composer.querySelector('input[name="mb"]') || {}).value || "main";
     const key = "pg_mail_draft_" + mode + (mode === "compose" && mbDraft !== "main" ? "_" + mbDraft : "");   // Entwurf je Postfach
     const st = composer.querySelector("[data-draft-status]");
     const fTo = composer.querySelector('[name="to"]'), fSub = composer.querySelector('[name="subject"]'), fSig = composer.querySelector("[data-sig-select]");
+    const fCc = composer.querySelector('[name="cc"]'), fBcc = composer.querySelector('[name="bcc"]');
     const fHtml = composer.querySelector("[data-rte-input]");
-    const hasContent = () => (fTo && fTo.value.trim()) || (fSub && fSub.value.trim()) || (fHtml && fHtml.value.trim());
+    const hasContent = () => (fTo && fTo.value.trim()) || (fCc && fCc.value.trim()) || (fBcc && fBcc.value.trim()) || (fSub && fSub.value.trim()) || (fHtml && fHtml.value.trim());
     let dt = null;
     const saveDraft = () => {
       clearTimeout(dt);
       dt = setTimeout(() => {
         try {
           if (!hasContent()) { localStorage.removeItem(key); if (st) st.textContent = ""; return; }
-          localStorage.setItem(key, JSON.stringify({ to: fTo ? fTo.value : "", subject: fSub ? fSub.value : "", html: fHtml ? fHtml.value : "", sig: fSig ? fSig.value : null, t: Date.now() }));
+          localStorage.setItem(key, JSON.stringify({ to: fTo ? fTo.value : "", cc: fCc ? fCc.value : "", bcc: fBcc ? fBcc.value : "", subject: fSub ? fSub.value : "", html: fHtml ? fHtml.value : "", sig: fSig ? fSig.value : null, t: Date.now() }));
           if (st) st.textContent = "Entwurf gemerkt · " + new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
         } catch (e) {}
       }, 600);
@@ -1894,7 +1903,7 @@
     composer.addEventListener("input", saveDraft);
     composer.addEventListener("change", saveDraft);
     let saved = null; try { saved = JSON.parse(localStorage.getItem(key) || "null"); } catch (e) {}
-    if (saved && !hasContent() && (saved.html || saved.subject || saved.to)) {
+    if (saved && !hasContent() && (saved.html || saved.subject || saved.to || saved.cc || saved.bcc)) {
       const bar = document.createElement("div");
       bar.className = "cmp-restore";
       bar.innerHTML = `<svg class="ic"><use href="#i-clock"/></svg><span>Ungesendeter Entwurf vom ${new Date(saved.t).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}${saved.subject ? " – „" + escHtml(saved.subject) + "“" : ""}</span><button type="button" class="btn btn-sm" data-r="1">Wiederherstellen</button><button type="button" class="btn btn-sm btn-ghost" data-r="0">Verwerfen</button>`;
@@ -1903,6 +1912,8 @@
         const b = e.target.closest("[data-r]"); if (!b) return;
         if (b.dataset.r === "1") {
           if (fTo && saved.to) fTo.value = saved.to; if (fSub && saved.subject) fSub.value = saved.subject;
+          if (fCc && saved.cc) fCc.value = saved.cc; if (fBcc && saved.bcc) fBcc.value = saved.bcc;
+          if (saved.cc || saved.bcc) showCc(false);
           if (fSig && saved.sig !== null && [...fSig.options].some((o) => o.value === saved.sig)) fSig.value = saved.sig;
           if (window.pgRteSet && saved.html) window.pgRteSet(saved.html);
           if (window.pgMailPreview) window.pgMailPreview();
@@ -1931,6 +1942,33 @@
     const q = mxSearch.value.trim().toLowerCase();
     document.querySelectorAll("[data-mx-rows] .mx-row").forEach((r) => { r.parentElement.style.display = !q || (r.dataset.q || "").includes(q) ? "" : "none"; });
   });
+  // ---- Postfach: mehrere Nachrichten auswählen → Papierkorb (bzw. im Papierkorb: wiederherstellen) ----
+  const mxBulk = document.getElementById("mx-bulk");
+  if (mxBulk) {
+    const rowsEl = document.querySelector("[data-mx-rows]");
+    const chks = () => [...document.querySelectorAll(".mx-chk")];
+    const nEl = mxBulk.querySelector("[data-bulk-n]");
+    const upd = () => {
+      const n = chks().filter((c) => c.checked).length;
+      mxBulk.hidden = n === 0;
+      if (rowsEl) rowsEl.classList.toggle("picking", n > 0);
+      if (nEl) nEl.textContent = n + " ausgewählt";
+    };
+    document.addEventListener("change", (e) => { if (e.target.classList && e.target.classList.contains("mx-chk")) upd(); });
+    mxBulk.querySelector("[data-bulk-all]")?.addEventListener("click", () => { chks().forEach((c) => { if (c.closest("li").style.display !== "none") c.checked = true; }); upd(); });
+    const pickBtn = document.querySelector("[data-bulk-pick]");
+    const pickMode = (on) => { if (rowsEl) rowsEl.classList.toggle("pick-on", on); if (pickBtn) { pickBtn.classList.toggle("on", on); pickBtn.setAttribute("aria-pressed", String(on)); } };
+    if (pickBtn) pickBtn.addEventListener("click", () => { const on = !(rowsEl && rowsEl.classList.contains("pick-on")); if (!on) chks().forEach((c) => { c.checked = false; }); pickMode(on); upd(); });
+    mxBulk.querySelector("[data-bulk-none]")?.addEventListener("click", () => { chks().forEach((c) => { c.checked = false; }); pickMode(false); upd(); });
+    mxBulk.addEventListener("submit", (e) => {
+      if (!chks().some((c) => c.checked)) { e.preventDefault(); return; }
+      const b = mxBulk.querySelector('button[type="submit"]'); setTimeout(() => { if (b) b.disabled = true; }, 0);
+    });
+    window.addEventListener("pageshow", upd);   // „Zurück“ im Browser: Häkchen können wieder da sein
+    upd();
+  }
+  // Papierkorb / Wiederherstellen / Rückgängig: nicht doppelt absenden
+  document.querySelectorAll(".mx-actf, .mx-undo form").forEach((f) => f.addEventListener("submit", () => { const b = f.querySelector("button"); setTimeout(() => { if (b) b.disabled = true; }, 0); }));
 
   // ---- Signaturen verwalten ----
   const sigDlg = document.getElementById("dlg-sigs"), sigData = document.getElementById("pg-sigs-data");

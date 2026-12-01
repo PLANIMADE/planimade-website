@@ -26,6 +26,11 @@ $mbq   = '&mb=' . rawurlencode($mbId);           // an alle Links hängen, die e
 const PG_MAIL_ATT_MAX = 10 * 1048576;   // Anhänge gesamt höchstens 10 MB
 const PG_MAIL_ATT_BLOCK = ['exe', 'bat', 'cmd', 'com', 'scr', 'msi', 'js', 'jse', 'vbs', 'vbe', 'ps1', 'jar', 'lnk', 'reg', 'hta', 'cpl', 'pif', 'wsf', 'php', 'phtml'];
 $folder = preg_replace('/[^A-Za-z0-9._\-]/', '', $_GET['folder'] ?? 'INBOX') ?: 'INBOX';
+// Papierkorb (?box=trash): der Papierkorb-Ordner des Mailservers – Name je Server verschieden, daher nie per Link übergeben
+$box = (string) ($_GET['box'] ?? '') === 'trash' ? 'trash' : '';
+if ($box === 'trash') $folder = pg_imap_available() && pg_mail_configured_recv() ? pg_imap_trash_folder() : '';
+$fq = $box === 'trash' ? '&box=trash' : '&folder=' . urlencode($folder);   // Links, die eine Mail in diesem Ordner meinen
+$bq = $box === 'trash' ? '&box=trash' : '';
 
 /* ---- Live-Vorschau: rendert die echte Mail-HTML (Verfassen/Newsletter) ---- */
 if ($action === 'preview') {
@@ -188,10 +193,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['send_mail'])) {
   $sig = (string) ($_POST['sig'] ?? '');
   $withSig = !isset($_POST['with_sig_sent']) || !empty($_POST['with_sig']);   // ohne JavaScript: Signatur an
   $replyUid = (int) ($_POST['reply_uid'] ?? 0); $fwdUid = (int) ($_POST['fwd_uid'] ?? 0);
-  $draft = ['to' => $to, 'subject' => $subject, 'html' => $msgHtml, 'sig' => $sig, 'with_sig' => $withSig, 'reply_uid' => $replyUid, 'fwd_uid' => $fwdUid];
+  // Cc & Bcc: mehrere Adressen; Doppelte (auch mit „An“) fallen weg
+  $ccIn = trim(mb_substr((string) ($_POST['cc'] ?? ''), 0, 4000)); $bccIn = trim(mb_substr((string) ($_POST['bcc'] ?? ''), 0, 4000));
+  [$ccList, $ccBad] = pg_mail_addr_list($ccIn); [$bccList, $bccBad] = pg_mail_addr_list($bccIn);
+  $ccList = array_values(array_filter($ccList, fn($a) => strcasecmp($a, $to) !== 0));
+  $ccLow = array_map('strtolower', $ccList);
+  $bccList = array_values(array_filter($bccList, fn($a) => strcasecmp($a, $to) !== 0 && !in_array(strtolower($a), $ccLow, true)));
+  $draft = ['to' => $to, 'cc' => $ccIn, 'bcc' => $bccIn, 'subject' => $subject, 'html' => $msgHtml, 'sig' => $sig, 'with_sig' => $withSig, 'reply_uid' => $replyUid, 'fwd_uid' => $fwdUid];
   $err = '';
   if (isset($_POST['mb']) && (string) $_POST['mb'] !== $mbId) $err = 'Dieses Postfach steht dir nicht mehr zur Verfügung – bitte oben ein Postfach wählen und erneut senden.';
   elseif (!filter_var($to, FILTER_VALIDATE_EMAIL)) $err = 'Bitte eine gültige Empfänger-Adresse eingeben.';
+  elseif ($ccBad !== '') $err = 'Bitte die Adressen bei Cc prüfen: „' . $ccBad . '“ ist keine gültige E-Mail-Adresse.';
+  elseif ($bccBad !== '') $err = 'Bitte die Adressen bei Bcc prüfen: „' . $bccBad . '“ ist keine gültige E-Mail-Adresse.';
+  elseif (count($ccList) + count($bccList) > 25) $err = 'Höchstens 25 Adressen in Cc und Bcc zusammen.';
   elseif ($subject === '' || trim(strip_tags($msgHtml)) === '') $err = 'Betreff und Nachricht dürfen nicht leer sein.';
   // Anhänge prüfen
   $atts = []; $total = 0;
@@ -231,15 +245,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['send_mail'])) {
   if ($err === '') {
     $html = pg_mail_build_personal($msgHtml, ['html' => true, 'sig' => $withSig ? $sig : '']);
     [$fName, $fEmail, $fReply] = pg_mail_sender_active($sig);
-    $ok = pg_send_mail($to, $subject, $html, $fReply, ['attachments' => $atts, 'headers' => $hdrs, 'from_name' => $fName, 'from_email' => $fEmail]);
+    $ok = pg_send_mail($to, $subject, $html, $fReply, ['attachments' => $atts, 'headers' => $hdrs, 'from_name' => $fName, 'from_email' => $fEmail, 'cc' => $ccList, 'bcc' => $bccList]);
     if ($ok) {
-      $sid = pg_mail_sent_log($to, $subject, $html, $atts, $fName . ' <' . ($GLOBALS['pg_mail_last']['from'] ?? $fEmail) . '>');
+      $sid = pg_mail_sent_log($to, $subject, $html, $atts, $fName . ' <' . ($GLOBALS['pg_mail_last']['from'] ?? $fEmail) . '>', ['cc' => implode(', ', $ccList), 'bcc' => implode(', ', $bccList)]);
       if (!empty($GLOBALS['pg_mail_last']['fallback'])) $_SESSION['pg_mail_note'] = 'Der Mailserver hat ' . $fEmail . ' als Absender nicht zugelassen – die Mail ging über die Studio-Adresse raus, Antworten landen trotzdem bei ' . $fEmail . '.';
-      pg_log_activity('E-Mail gesendet', $to . ($atts ? ' · ' . (count($atts) === 1 ? '1 Anhang' : count($atts) . ' Anhänge') : ''));
+      pg_log_activity('E-Mail gesendet', $to . ($ccList ? ' · Cc: ' . count($ccList) : '') . ($bccList ? ' · Bcc: ' . count($bccList) : '')
+        . ($atts ? ' · ' . (count($atts) === 1 ? '1 Anhang' : count($atts) . ' Anhänge') : ''));
       header('Location: mail.php?tab=sent&id=' . $sid . '&sent=1');   // kein doppeltes Senden beim Neuladen
       exit;
     }
-    $err = 'Versand fehlgeschlagen. Bitte SMTP-Einstellungen prüfen.';
+    $rej = (string) ($GLOBALS['pg_mail_last']['rejected'] ?? '');
+    $err = $rej !== '' && strcasecmp($rej, $to) !== 0
+      ? 'Der Mailserver hat die Adresse „' . $rej . '“ abgelehnt – bitte bei Cc/Bcc prüfen. Die Mail wurde an niemanden verschickt.'
+      : 'Versand fehlgeschlagen. Bitte SMTP-Einstellungen prüfen.';
   }
   $flash = '<div class="flash err">' . pg_h($err) . ($atts || !empty($_FILES['attachments']['name'][0]) ? ' Bitte Anhänge ggf. erneut auswählen.' : '') . '</div>';
   $tab = 'compose';
@@ -276,8 +294,48 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['send_newsletter'])) {
   $tab = 'newsletter';
 }
 
+/* ---- Papierkorb: verschieben, wiederherstellen, rückgängig – endgültig gelöscht wird hier nie ---- */
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['mx_move'])) {
+  pg_csrf_check();
+  $do = (string) $_POST['mx_move'];
+  $uids = array_values(array_unique(array_filter(array_map('intval', (array) ($_POST['uids'] ?? [])), fn($u) => $u > 0)));
+  $mids = array_values(array_filter(array_map('strval', (array) ($_POST['mids'] ?? [])), fn($m) => (bool) preg_match('/^<[^<>\s]{3,250}>$/', $m)));
+  $pg = max(1, (int) ($_POST['page'] ?? 1));
+  $back = 'mail.php?tab=inbox&mb=' . rawurlencode($mbId) . ($do === 'restore' ? '&box=trash' : '') . ($pg > 1 ? '&page=' . $pg : '');
+  $mxFlash = function ($t, $ok = true) { $_SESSION['pg_mx_flash'] = ['t' => $t, 'ok' => $ok]; };
+  $nTxt = fn($n) => $n === 1 ? '1 Nachricht' : $n . ' Nachrichten';
+  if (isset($_POST['mb']) && (string) $_POST['mb'] !== $mbId) $mxFlash('Dieses Postfach steht dir nicht mehr zur Verfügung.', false);
+  elseif (!pg_imap_available() || !pg_mail_configured_recv()) $mxFlash('Kein Postfach verbunden.', false);
+  elseif ($do === 'trash') {
+    $src = preg_replace('/[^A-Za-z0-9._\-]/', '', (string) ($_POST['folder'] ?? 'INBOX')) ?: 'INBOX';
+    $mb = $uids ? pg_imap_connect($src) : null;
+    $trash = $mb ? pg_imap_trash_folder($mb, true) : '';
+    if (!$uids) $mxFlash('Keine Nachricht ausgewählt.', false);
+    elseif (!$mb) $mxFlash('Verbindung zum Postfach fehlgeschlagen – es wurde nichts verschoben.', false);
+    elseif ($trash === '') $mxFlash('Der Papierkorb-Ordner ließ sich auf dem Mailserver weder finden noch anlegen – es wurde nichts verschoben.', false);
+    elseif (strcasecmp($trash, $src) === 0) $mxFlash('Die Nachricht liegt schon im Papierkorb.', false);
+    else {
+      $ids = pg_imap_msgids($mb, $uids);
+      $n = pg_imap_move($mb, $uids, $trash);
+      if ($n) { $_SESSION['pg_mx_undo'] = ['mb' => $mbId, 'n' => $n, 'mids' => $ids]; pg_log_activity('E-Mail in den Papierkorb', $nTxt($n)); }
+      else { unset($_SESSION['pg_mx_trash'][$mbId]); $mxFlash('Konnte nicht in den Papierkorb verschieben – es wurde nichts verändert. Bitte erneut versuchen.', false); }
+    }
+    if ($mb) imap_close($mb);
+  } elseif ($do === 'restore' || $do === 'undo') {
+    $trash = pg_imap_trash_folder();
+    $mb = $trash !== '' ? pg_imap_connect($trash) : null;
+    $ids = $mb ? ($do === 'undo' ? pg_imap_find_msgids($mb, $mids) : $uids) : [];
+    $n = $ids ? pg_imap_move($mb, $ids, 'INBOX') : 0;
+    if ($mb) imap_close($mb);
+    if ($n) { $mxFlash($nTxt($n) . ' wiederhergestellt – wieder im Posteingang.'); pg_log_activity('E-Mail wiederhergestellt', $nTxt($n)); }
+    else $mxFlash(!$mb ? 'Papierkorb nicht erreichbar – bitte erneut versuchen.' : 'Nichts wiederhergestellt – die Nachricht ist nicht mehr im Papierkorb.', false);
+    if ($do === 'undo') $back = 'mail.php?tab=inbox&mb=' . rawurlencode($mbId) . ($pg > 1 ? '&page=' . $pg : '');
+  }
+  header('Location: ' . $back); exit;
+}
+
 /* ====================== ANSICHT ====================== */
-$titles = ['inbox' => 'Posteingang', 'sent' => 'Gesendet', 'compose' => 'Neue E-Mail', 'newsletter' => 'Newsletter', 'settings' => 'Postfach-Einstellungen'];
+$titles = ['inbox' => $box === 'trash' ? 'Papierkorb' : 'Posteingang', 'sent' => 'Gesendet', 'compose' => 'Neue E-Mail', 'newsletter' => 'Newsletter', 'settings' => 'Postfach-Einstellungen'];
 $multi = count(pg_mailboxes_visible()) > 1;
 $GLOBALS['pg_crumb_group'] = 'Postfach';
 pg_view_head($titles[$tab] . ($multi && in_array($tab, ['inbox', 'sent', 'compose'], true) ? ' · ' . $mbBox['label'] : ''));
@@ -288,13 +346,14 @@ if ($tab === 'settings' && isset($_GET['mbsaved'])) echo '<div class="flash ok">
 if ($tab === 'settings' && isset($_GET['mbdel'])) echo '<div class="flash ok">✓ Postfach entfernt. Die Mails bleiben auf dem Mailserver.</div>';
 if (isset($_GET['sent'])) echo '<div class="flash ok">✓ Nachricht gesendet' . (pg_mail_configured_send() ? ' (per SMTP).' : ' (über den Server).') . '</div>';
 if (!empty($_SESSION['pg_mail_note'])) { echo '<div class="flash ok">' . pg_h($_SESSION['pg_mail_note']) . '</div>'; unset($_SESSION['pg_mail_note']); }
+if (!empty($_SESSION['pg_mx_flash'])) { $f = $_SESSION['pg_mx_flash']; unset($_SESSION['pg_mx_flash']); echo '<div class="flash ' . (!empty($f['ok']) ? 'ok' : 'err') . '">' . (!empty($f['ok']) ? '✓ ' : '') . pg_h((string) $f['t']) . '</div>'; }
 
 $sel = ($tab === 'inbox' && (int) ($_GET['uid'] ?? 0)) || ($tab === 'sent' && preg_replace('/[^a-f0-9]/', '', $_GET['id'] ?? '') !== '');
 $wide = in_array($tab, ['compose', 'newsletter', 'settings'], true);
 echo '<div class="mx' . ($sel ? ' has-sel' : '') . ($wide ? ' mx-wide' : '') . '" data-mx>';
 
 /* ---- Ordner (gemeinsame Leiste, auch auf „Kontaktformular“ & „Schnellantworten“) ---- */
-echo pg_mx_nav($tab);
+echo pg_mx_nav($box === 'trash' && $tab === 'inbox' ? 'trash' : $tab);
 
 /* ---------------- POSTEINGANG ---------------- */
 if ($tab === 'inbox') {
@@ -306,17 +365,22 @@ if ($tab === 'inbox') {
   } elseif (!pg_mail_configured_recv()) {
     $listHtml = '<div class="mx-note">Noch kein Postfach verbunden.' . (pg_is_owner() ? ' Hinterlege unter <a href="mail.php?tab=settings">Einstellungen</a> die IMAP-Zugangsdaten.' : ' Der Owner kann es unter „Einstellungen“ verbinden.') . '</div>';
   } else {
-    $mbox = pg_imap_connect($folder);
-    if (!$mbox) {
+    $mbox = pg_imap_connect($folder);                                    // Papierkorb ohne Ordner (noch nie benutzt) → leer
+    if ($box === 'trash' && $folder === '') {
+      $listHtml = '<div class="mx-trash-h">' . pg_icon('trash') . '<span>Hier landen gelöschte Nachrichten. Mit <b>Wiederherstellen</b> kommen sie zurück in den Posteingang.</span></div>'
+                . '<div class="mx-empty">' . pg_icon('trash') . '<b>Der Papierkorb ist leer.</b></div>';
+    } elseif (!$mbox) {
       $listHtml = '<div class="mx-note err">Verbindung zu ' . pg_h($mbBox['email'] ?: 'diesem Postfach') . ' fehlgeschlagen. '
                 . (pg_is_owner() ? 'Bitte Zugangsdaten unter <a href="mail.php?tab=settings' . ($mbId !== 'main' ? '#postfaecher' : '') . '">Einstellungen</a> prüfen.' : 'Der Owner kann die Zugangsdaten unter „Einstellungen“ prüfen.') . '</div>';
     } else {
       $per = 40;
       if ($uid) @imap_setflag_full($mbox, (string) $uid, '\\Seen', ST_UID);   // geöffnete Mail zählt sofort als gelesen
       $list = pg_imap_list($mbox, $per, ($page - 1) * $per);
-      $unseen = @imap_search($mbox, 'UNSEEN');
-      pg_mail_unread_store(is_array($unseen) ? count($unseen) : 0);
-      if ($page === 1 && $folder === 'INBOX') pg_inbox_preview_store($list['items']);   // fürs Cockpit („Neue Nachrichten“)
+      if ($box === '' && $folder === 'INBOX') {                          // Zähler „ungelesen“ gilt nur für den Posteingang
+        $unseen = @imap_search($mbox, 'UNSEEN');
+        pg_mail_unread_store(is_array($unseen) ? count($unseen) : 0);
+      }
+      if ($page === 1 && $folder === 'INBOX' && $box === '') pg_inbox_preview_store($list['items']);   // fürs Cockpit („Neue Nachrichten“)
       // Lesebereich
       if ($uid) {
         $hdr = @imap_fetch_overview($mbox, (string) $uid, FT_UID);
@@ -330,17 +394,36 @@ if ($tab === 'inbox') {
           $ini = mb_strtoupper(implode('', array_map(fn($w) => mb_substr($w, 0, 1), array_slice(preg_split('/\s+/', preg_replace('/[^\p{L} ]/u', '', $fromName)) ?: [], 0, 2)))) ?: '✉';
           $reSub = preg_match('/^re:/i', $subj) ? $subj : 'Re: ' . $subj;
           $fwSub = preg_match('/^(fwd?|wg):/i', $subj) ? $subj : 'Fwd: ' . $subj;
-          $readHtml .= '<div class="mx-read-h"><a class="btn btn-ghost btn-sm mx-back" href="mail.php?tab=inbox' . $mbq . ($page > 1 ? '&page=' . $page : '') . '">' . pg_icon('back') . 'Zurück</a>'
+          // Empfänger: bei mehreren (oder Cc) anzeigen – und „Allen antworten“ anbieten
+          $rcp = pg_imap_recipients($mbox, $uid);
+          $own = pg_mail_own_addrs(); $own[strtolower($fromEmail)] = true;
+          $others = array_filter(array_merge($rcp['to'], $rcp['cc']), fn($a) => !isset($own[strtolower($a['email'])]));
+          $who = function ($l) { $n = count($l); $l = array_slice($l, 0, 6);
+            return implode(', ', array_map(fn($a) => '<span title="' . pg_h($a['email']) . '">' . pg_h($a['name'] !== '' ? $a['name'] : $a['email']) . '</span>', $l)) . ($n > 6 ? ' +' . ($n - 6) : ''); };
+          $rcpLine = ($rcp['cc'] || count($rcp['to']) > 1)
+            ? '<span class="mx-rcpt">' . ($rcp['to'] ? 'An: ' . $who($rcp['to']) : '') . ($rcp['cc'] ? ($rcp['to'] ? ' · ' : '') . 'Cc: ' . $who($rcp['cc']) : '') . '</span>' : '';
+          $mvForm = function ($do, $label, $ic, $cls) use ($mbq, $bq, $mbId, $uid, $page, $folder) {
+            return '<form method="post" action="mail.php?tab=inbox' . $mbq . $bq . '" class="mx-actf"><input type="hidden" name="csrf" value="' . pg_h(pg_csrf()) . '">'
+              . '<input type="hidden" name="mb" value="' . pg_h($mbId) . '"><input type="hidden" name="mx_move" value="' . $do . '"><input type="hidden" name="folder" value="' . pg_h($folder) . '">'
+              . '<input type="hidden" name="uids[]" value="' . (int) $uid . '"><input type="hidden" name="page" value="' . (int) $page . '">'
+              . '<button class="' . $cls . '" type="submit" data-mx-move="' . $do . '">' . pg_icon($ic) . $label . '</button></form>';
+          };
+          $readHtml .= '<div class="mx-read-h"><a class="btn btn-ghost btn-sm mx-back" href="mail.php?tab=inbox' . $mbq . $bq . ($page > 1 ? '&page=' . $page : '') . '">' . pg_icon('back') . 'Zurück</a>'
             . '<h2>' . pg_h($subj) . '</h2>'
-            . '<div class="mx-from"><span class="avatar">' . pg_h($ini) . '</span><div><b>' . pg_h($fromName) . '</b><span>' . pg_h($fromEmail) . ' · ' . pg_h(date('d.m.Y · H:i', strtotime($h->date ?? 'now') ?: time())) . '</span></div>'
-            . '<div class="mx-acts"><a class="btn btn-primary btn-sm" href="mail.php?tab=compose' . $mbq . '&reply=' . $uid . '&folder=' . urlencode($folder) . '">' . pg_icon('undo') . 'Antworten</a>'
-            . '<a class="btn btn-sm" href="mail.php?tab=compose' . $mbq . '&fwd=' . $uid . '&folder=' . urlencode($folder) . '">' . pg_icon('send') . 'Weiterleiten</a></div></div></div>';
-          $readHtml .= '<iframe class="mx-frame" src="mail.php?action=body' . $mbq . '&folder=' . urlencode($folder) . '&uid=' . $uid . '" sandbox="allow-popups allow-popups-to-escape-sandbox" title="Nachricht"></iframe>';
+            . '<div class="mx-from"><span class="avatar">' . pg_h($ini) . '</span><div><b>' . pg_h($fromName) . '</b><span>' . pg_h($fromEmail) . ' · ' . pg_h(date('d.m.Y · H:i', strtotime($h->date ?? 'now') ?: time())) . '</span>' . $rcpLine . '</div>'
+            . '<div class="mx-acts">'
+            . ($box === 'trash' ? $mvForm('restore', 'Wiederherstellen', 'undo', 'btn btn-primary btn-sm') : '')
+            . '<a class="btn btn-sm' . ($box === 'trash' ? '' : ' btn-primary') . '" href="mail.php?tab=compose' . $mbq . '&reply=' . $uid . $fq . '">' . pg_icon('undo') . 'Antworten</a>'
+            . ($others ? '<a class="btn btn-sm" href="mail.php?tab=compose' . $mbq . '&reply=' . $uid . '&all=1' . $fq . '" title="Antwort an den Absender, alle anderen Empfänger in Cc">' . pg_icon('team') . 'Allen antworten</a>' : '')
+            . '<a class="btn btn-sm" href="mail.php?tab=compose' . $mbq . '&fwd=' . $uid . $fq . '">' . pg_icon('send') . 'Weiterleiten</a>'
+            . ($box === 'trash' ? '' : $mvForm('trash', 'Papierkorb', 'trash', 'btn btn-sm mx-trashbtn'))
+            . '</div></div></div>';
+          $readHtml .= '<iframe class="mx-frame" src="mail.php?action=body' . $mbq . $fq . '&uid=' . $uid . '" sandbox="allow-popups allow-popups-to-escape-sandbox" title="Nachricht"></iframe>';
           if ($atts) {
             $readHtml .= '<div class="mx-atts"><div class="mx-atts-h">' . pg_icon('clip') . (count($atts) === 1 ? '1 Anhang' : count($atts) . ' Anhänge') . '</div><div class="mx-atts-g">';
             foreach ($atts as $a) {
               $ext = strtoupper(pathinfo($a['name'], PATHINFO_EXTENSION) ?: 'DATEI');
-              $readHtml .= '<a class="mx-att" href="mail.php?action=attachment' . $mbq . '&folder=' . urlencode($folder) . '&uid=' . $uid . '&part=' . urlencode($a['part']) . '" title="Herunterladen">'
+              $readHtml .= '<a class="mx-att" href="mail.php?action=attachment' . $mbq . $fq . '&uid=' . $uid . '&part=' . urlencode($a['part']) . '" title="Herunterladen">'
                 . '<span class="mx-att-ic t-' . pg_h(strtolower(preg_replace('/[^a-z]/i', '', $ext))) . '">' . pg_h(mb_substr($ext, 0, 4)) . '</span>'
                 . '<span class="mx-att-tx"><b>' . pg_h($a['name']) . '</b><small>' . pg_fmt_bytes($a['size']) . '</small></span>' . pg_icon('download') . '</a>';
             }
@@ -352,29 +435,50 @@ if ($tab === 'inbox') {
       }
       imap_close($mbox);
       // Liste
-      $listHtml .= '<div class="mx-list-h"><label class="g-inp">' . pg_icon('search') . '<input type="search" placeholder="Mails durchsuchen…" data-mx-search aria-label="Mails durchsuchen"></label>'
-        . '<a class="icon-btn" href="mail.php?tab=inbox' . $mbq . '" title="Aktualisieren" aria-label="Aktualisieren">' . pg_icon('refresh') . '</a></div>';
+      $listHtml .= '<div class="mx-list-h"><label class="g-inp">' . pg_icon('search') . '<input type="search" placeholder="' . ($box === 'trash' ? 'Papierkorb durchsuchen…' : 'Mails durchsuchen…') . '" data-mx-search aria-label="Mails durchsuchen"></label>'
+        . ($list['items'] ? '<button type="button" class="icon-btn" data-bulk-pick title="Mehrere auswählen" aria-label="Mehrere auswählen" aria-pressed="false">' . pg_icon('check') . '</button>' : '')
+        . '<a class="icon-btn" href="mail.php?tab=inbox' . $mbq . $bq . '" title="Aktualisieren" aria-label="Aktualisieren">' . pg_icon('refresh') . '</a></div>';
+      if ($box === 'trash') $listHtml .= '<div class="mx-trash-h">' . pg_icon('trash') . '<span>Hier landen gelöschte Nachrichten. Mit <b>Wiederherstellen</b> kommen sie zurück in den Posteingang.</span></div>';
+      // nach dem Verschieben: „Rückgängig“ (einmalig)
+      $undo = $_SESSION['pg_mx_undo'] ?? null;
+      if (is_array($undo) && $box === '' && (string) ($undo['mb'] ?? '') === $mbId) {
+        unset($_SESSION['pg_mx_undo']);
+        $un = (int) ($undo['n'] ?? 0);
+        $listHtml .= '<div class="mx-undo" role="status">' . pg_icon('trash') . '<span>' . ($un === 1 ? 'In den Papierkorb verschoben.' : $un . ' Nachrichten in den Papierkorb verschoben.') . '</span>'
+          . (!empty($undo['mids']) ? '<form method="post" action="mail.php?tab=inbox' . $mbq . '"><input type="hidden" name="csrf" value="' . pg_h(pg_csrf()) . '"><input type="hidden" name="mb" value="' . pg_h($mbId) . '">'
+            . '<input type="hidden" name="mx_move" value="undo"><input type="hidden" name="page" value="' . $page . '">'
+            . implode('', array_map(fn($m) => '<input type="hidden" name="mids[]" value="' . pg_h($m) . '">', (array) $undo['mids'])) . '<button class="btn btn-sm" type="submit" data-mx-undo>' . pg_icon('undo') . 'Rückgängig</button></form>' : '')
+          . '</div>';
+      }
       if (!$list['items']) {
-        $listHtml .= '<div class="mx-empty">' . pg_icon('inbox') . '<b>Posteingang ist leer.</b></div>';
+        $listHtml .= '<div class="mx-empty">' . pg_icon($box === 'trash' ? 'trash' : 'inbox') . '<b>' . ($box === 'trash' ? 'Der Papierkorb ist leer.' : 'Posteingang ist leer.') . '</b></div>';
       } else {
+        // mehrere auswählen → in den Papierkorb (bzw. im Papierkorb: wiederherstellen)
+        $listHtml .= '<form id="mx-bulk" class="mx-bulk" method="post" action="mail.php?tab=inbox' . $mbq . $bq . '" hidden><input type="hidden" name="csrf" value="' . pg_h(pg_csrf()) . '">'
+          . '<input type="hidden" name="mb" value="' . pg_h($mbId) . '"><input type="hidden" name="mx_move" value="' . ($box === 'trash' ? 'restore' : 'trash') . '"><input type="hidden" name="folder" value="' . pg_h($folder) . '"><input type="hidden" name="page" value="' . $page . '">'
+          . '<span class="mx-bulk-n" data-bulk-n></span><button type="button" class="btn btn-sm btn-ghost" data-bulk-all>Alle</button>'
+          . '<button type="submit" class="btn btn-sm ' . ($box === 'trash' ? 'btn-primary' : 'mx-trashbtn') . '">' . pg_icon($box === 'trash' ? 'undo' : 'trash') . ($box === 'trash' ? 'Wiederherstellen' : 'In den Papierkorb') . '</button>'
+          . '<button type="button" class="icon-btn mx-bulk-x" data-bulk-none title="Auswahl aufheben" aria-label="Auswahl aufheben">' . pg_icon('x') . '</button></form>';
         $listHtml .= '<ul class="mx-rows" data-mx-rows>';
         foreach ($list['items'] as $it) {
           $d = $it['date'] ?: 0;
           $when = $d ? (date('Y-m-d', $d) === date('Y-m-d') ? date('H:i', $d) : (date('Y', $d) === date('Y') ? date('d.m.', $d) : date('d.m.y', $d))) : '';
-          $listHtml .= '<li><a class="mx-row' . ($it['seen'] ? '' : ' unread') . ($uid === (int) $it['uid'] ? ' on' : '') . '" href="mail.php?tab=inbox' . $mbq . '&uid=' . (int) $it['uid'] . ($page > 1 ? '&page=' . $page : '') . '"'
+          $listHtml .= '<li class="mx-li"><input type="checkbox" class="mx-chk" name="uids[]" value="' . (int) $it['uid'] . '" form="mx-bulk" aria-label="Auswählen: ' . pg_h($it['subject']) . '">'
+            . '<a class="mx-row' . ($it['seen'] ? '' : ' unread') . ($uid === (int) $it['uid'] ? ' on' : '') . '" href="mail.php?tab=inbox' . $mbq . $bq . '&uid=' . (int) $it['uid'] . ($page > 1 ? '&page=' . $page : '') . '"'
             . ' data-q="' . pg_h(mb_strtolower($it['from'] . ' ' . $it['from_email'] . ' ' . $it['subject'])) . '">'
             . '<span class="ud"></span><span class="mf">' . pg_h($it['from'] ?: $it['from_email']) . '</span><span class="mt">' . pg_h($when) . '</span>'
             . '<span class="ms">' . pg_h($it['subject']) . '</span></a></li>';
         }
         $listHtml .= '</ul>';
         $more = $list['total'] > $page * $per;
-        if ($page > 1 || $more) $listHtml .= '<div class="mx-pager">' . ($page > 1 ? '<a class="btn btn-sm btn-ghost" href="mail.php?tab=inbox' . $mbq . '&page=' . ($page - 1) . '">' . pg_icon('back') . 'Neuere</a>' : '<span></span>')
-          . '<span>' . (int) $list['total'] . ' Nachrichten</span>' . ($more ? '<a class="btn btn-sm btn-ghost" href="mail.php?tab=inbox' . $mbq . '&page=' . ($page + 1) . '">Ältere' . pg_icon('chev') . '</a>' : '<span></span>') . '</div>';
+        if ($page > 1 || $more) $listHtml .= '<div class="mx-pager">' . ($page > 1 ? '<a class="btn btn-sm btn-ghost" href="mail.php?tab=inbox' . $mbq . $bq . '&page=' . ($page - 1) . '">' . pg_icon('back') . 'Neuere</a>' : '<span></span>')
+          . '<span>' . (int) $list['total'] . ' Nachrichten</span>' . ($more ? '<a class="btn btn-sm btn-ghost" href="mail.php?tab=inbox' . $mbq . $bq . '&page=' . ($page + 1) . '">Ältere' . pg_icon('chev') . '</a>' : '<span></span>') . '</div>';
       }
     }
   }
   echo '<section class="ck-card mx-list">' . $listHtml . '</section>';
-  echo '<article class="ck-card mx-read">' . ($readHtml !== '' ? $readHtml : '<div class="mx-empty">' . pg_icon('mail') . '<b>Wähle eine Mail aus.</b><span>Anhänge lassen sich direkt hier herunterladen.</span></div>') . '</article>';
+  echo '<article class="ck-card mx-read">' . ($readHtml !== '' ? $readHtml : '<div class="mx-empty">' . pg_icon($box === 'trash' ? 'trash' : 'mail') . '<b>Wähle eine Mail aus.</b><span>'
+     . ($box === 'trash' ? 'Mit „Wiederherstellen“ kommt sie zurück in den Posteingang.' : 'Anhänge lassen sich direkt hier herunterladen.') . '</span></div>') . '</article>';
 }
 
 /* ---------------- GESENDET ---------------- */
@@ -389,8 +493,9 @@ if ($tab === 'sent') {
     foreach ($list as $it) {
       $d = strtotime((string) ($it['date'] ?? '')) ?: 0;
       $when = $d ? (date('Y-m-d', $d) === date('Y-m-d') ? date('H:i', $d) : date('d.m.y', $d)) : '';
-      $listHtml .= '<li><a class="mx-row' . (($it['id'] ?? '') === $id ? ' on' : '') . '" href="mail.php?tab=sent' . $mbq . '&id=' . urlencode($it['id'] ?? '') . '" data-q="' . pg_h(mb_strtolower(($it['to'] ?? '') . ' ' . ($it['subject'] ?? ''))) . '">'
-        . '<span class="ud"></span><span class="mf">' . pg_h($it['to'] ?? '') . '</span><span class="mt">' . pg_h($when) . '</span>'
+      $nMore = count(array_filter(preg_split('/\s*,\s*/', trim(($it['cc'] ?? '') . ',' . ($it['bcc'] ?? ''), ', '))));   // weitere Empfänger (Cc/Bcc)
+      $listHtml .= '<li><a class="mx-row' . (($it['id'] ?? '') === $id ? ' on' : '') . '" href="mail.php?tab=sent' . $mbq . '&id=' . urlencode($it['id'] ?? '') . '" data-q="' . pg_h(mb_strtolower(($it['to'] ?? '') . ' ' . ($it['cc'] ?? '') . ' ' . ($it['bcc'] ?? '') . ' ' . ($it['subject'] ?? ''))) . '">'
+        . '<span class="ud"></span><span class="mf">' . pg_h($it['to'] ?? '') . ($nMore ? ' <small class="mx-plus">+' . $nMore . '</small>' : '') . '</span><span class="mt">' . pg_h($when) . '</span>'
         . '<span class="ms">' . (!empty($it['atts']) ? pg_icon('clip') : '') . pg_h($it['subject'] ?? '') . '</span></a></li>';
     }
     $listHtml .= '</ul>';
@@ -405,7 +510,8 @@ if ($tab === 'sent') {
       $by = (string) ($row['by'] ?? '');
       $readHtml .= '<div class="mx-read-h"><a class="btn btn-ghost btn-sm mx-back" href="mail.php?tab=sent' . $mbq . '">' . pg_icon('back') . 'Zurück</a>'
         . '<h2>' . pg_h($row['subject'] ?: '(kein Betreff)') . '</h2>'
-        . '<div class="mx-from"><span class="avatar">' . pg_icon('send') . '</span><div><b>An: ' . pg_h($row['to']) . '</b><span>' . (!empty($row['from']) ? 'Von: ' . pg_h($row['from']) . ' · ' : '') . pg_h(date('d.m.Y · H:i', strtotime($row['date'] ?? 'now') ?: time())) . ($by !== '' ? ' · gesendet von ' . pg_h($by) : '') . '</span></div>'
+        . '<div class="mx-from"><span class="avatar">' . pg_icon('send') . '</span><div><b>An: ' . pg_h($row['to']) . '</b><span>' . (!empty($row['from']) ? 'Von: ' . pg_h($row['from']) . ' · ' : '') . pg_h(date('d.m.Y · H:i', strtotime($row['date'] ?? 'now') ?: time())) . ($by !== '' ? ' · gesendet von ' . pg_h($by) : '') . '</span>'
+        . (!empty($row['cc']) || !empty($row['bcc']) ? '<span class="mx-rcpt">' . (!empty($row['cc']) ? 'Cc: ' . pg_h($row['cc']) : '') . (!empty($row['cc']) && !empty($row['bcc']) ? ' · ' : '') . (!empty($row['bcc']) ? 'Bcc: ' . pg_h($row['bcc']) : '') . '</span>' : '') . '</div>'
         . (!$isNl && filter_var($row['to'], FILTER_VALIDATE_EMAIL) ? '<div class="mx-acts"><a class="btn btn-sm" href="mail.php?tab=compose' . $mbq . '&to=' . urlencode($row['to']) . '">' . pg_icon('edit') . 'Neue Mail an diese Adresse</a></div>' : '')
         . '</div></div>';
       $readHtml .= '<iframe class="mx-frame dark" src="mail.php?action=sentbody&id=' . urlencode($row['id']) . '" sandbox="allow-popups allow-popups-to-escape-sandbox" title="Gesendete Nachricht"></iframe>';
@@ -444,11 +550,14 @@ function pg_mx_text_to_html($t){
 /* ---------------- VERFASSEN ---------------- */
 if ($tab === 'compose') {
   $to = (string) ($draft['to'] ?? ($_GET['to'] ?? ''));
+  $cc = (string) ($draft['cc'] ?? ($_GET['cc'] ?? ''));
+  $bcc = (string) ($draft['bcc'] ?? '');
   $subject = (string) ($draft['subject'] ?? ($_GET['subject'] ?? ''));
   $html = (string) ($draft['html'] ?? '');
   if ($html === '' && !empty($_GET['body'])) $html = pg_mx_text_to_html((string) $_GET['body']);
   $replyUid = (int) ($draft['reply_uid'] ?? ($_GET['reply'] ?? 0));
   $fwdUid = (int) ($draft['fwd_uid'] ?? ($_GET['fwd'] ?? 0));
+  $replyAll = $replyUid && !empty($_GET['all']);
   $fwdAtts = [];
   // Antworten / Weiterleiten: Empfänger, Betreff und zitierte Original-Nachricht vorbereiten
   if (($replyUid || $fwdUid) && pg_imap_available() && pg_mail_configured_recv() && ($mb = pg_imap_connect($folder))) {
@@ -461,6 +570,12 @@ if ($tab === 'compose') {
       if (!$draft) {
         if ($replyUid) { $to = $fromEmail; $subject = preg_match('/^re:/i', $osub) ? $osub : 'Re: ' . $osub; }
         else $subject = preg_match('/^(fwd?|wg):/i', $osub) ? $osub : 'Fwd: ' . $osub;
+        if ($replyAll) {                                                  // Allen antworten: alle anderen Empfänger (An + Cc) in Cc – ohne uns selbst
+          $own = pg_mail_own_addrs(); $own[strtolower($fromEmail)] = true;
+          $rcp = pg_imap_recipients($mb, $replyUid); $all = [];
+          foreach (array_merge($rcp['to'], $rcp['cc']) as $a) if (!isset($own[strtolower($a['email'])])) $all[strtolower($a['email'])] = $a['email'];
+          $cc = implode(', ', $all);
+        }
         $body = pg_imap_body($mb, $ou);
         $txt = $body['html'] ? pg_mail_html_to_text($body['body']) : (string) $body['body'];
         $txt = mb_substr(trim($txt), 0, 6000);
@@ -479,10 +594,14 @@ if ($tab === 'compose') {
   echo '<form method="post" enctype="multipart/form-data" class="ck-card mx-compose" data-composer data-mail-compose data-mode="compose" data-html data-max="' . $maxUp . '">';
   echo '<input type="hidden" name="csrf" value="' . pg_h(pg_csrf()) . '"><input type="hidden" name="send_mail" value="1"><input type="hidden" name="mb" value="' . pg_h($mbId) . '">'
      . '<input type="hidden" name="reply_uid" value="' . $replyUid . '"><input type="hidden" name="fwd_uid" value="' . $fwdUid . '">';
-  echo '<div class="cmp-h"><h2>' . ($replyUid ? 'Antworten' : ($fwdUid ? 'Weiterleiten' : 'Neue E-Mail')) . '</h2><span class="cmp-draft" data-draft-status></span>'
+  echo '<div class="cmp-h"><h2>' . ($replyAll ? 'Allen antworten' : ($replyUid ? 'Antworten' : ($fwdUid ? 'Weiterleiten' : 'Neue E-Mail'))) . '</h2><span class="cmp-draft" data-draft-status></span>'
      . '<button type="button" class="btn btn-sm btn-ghost hide-m" data-preview-toggle>' . pg_icon('eye') . 'Vorschau</button></div>';
+  $showCc = trim($cc) !== '' || trim($bcc) !== '';
   echo '<div class="cmp-fields">'
-     . '<label class="cmp-row"><span>An</span><input type="email" name="to" value="' . pg_h($to) . '" placeholder="empfaenger@beispiel.de" required autocomplete="email"></label>'
+     . '<div class="cmp-row"><span><label for="cmp-to">An</label></span><input id="cmp-to" type="email" name="to" value="' . pg_h($to) . '" placeholder="empfaenger@beispiel.de" required autocomplete="email">'
+     . '<button type="button" class="cmp-ccbtn" data-cc-toggle title="Weitere Empfänger in Kopie (Cc) oder Blindkopie (Bcc)"' . ($showCc ? ' hidden' : '') . '>Cc/Bcc</button></div>'
+     . '<label class="cmp-row" data-cc-row' . ($showCc ? '' : ' hidden') . '><span>Cc</span><input type="text" name="cc" value="' . pg_h($cc) . '" placeholder="in Kopie – mehrere mit Komma trennen" autocomplete="off" inputmode="email" spellcheck="false"></label>'
+     . '<label class="cmp-row" data-cc-row' . ($showCc ? '' : ' hidden') . '><span title="Blindkopie: Die anderen Empfänger sehen diese Adressen nicht.">Bcc</span><input type="text" name="bcc" value="' . pg_h($bcc) . '" placeholder="Blindkopie – für die anderen unsichtbar" autocomplete="off" inputmode="email" spellcheck="false"></label>'
      . '<label class="cmp-row"><span>Betreff</span><input type="text" name="subject" value="' . pg_h($subject) . '" required></label>'
      . '<div class="cmp-row"><span>Von</span><select name="sig" data-sig-select title="Absender &amp; Signatur">';
   foreach (pg_mail_from_options($sigs) as $o) echo '<option value="' . pg_h($o['id']) . '"' . ($sigSel === $o['id'] ? ' selected' : '') . '>' . pg_h($o['text']) . '</option>';

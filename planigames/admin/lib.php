@@ -9,7 +9,7 @@ const PG_MEDIA_DIR   = __DIR__ . '/../media';
 const PG_USERS_FILE  = __DIR__ . '/../data/users.json';
 const PG_INVITES_FILE= __DIR__ . '/../data/invites.json';
 const PG_UPLOAD_EXT  = ['jpg','jpeg','png','webp','gif','svg','avif','mp4','webm','ogg','mov','zip','pdf'];
-const PG_ADMIN_V     = '101';   // Cache-Bust für admin.css/admin.js – bei jeder Änderung hochzählen
+const PG_ADMIN_V     = '104';   // Cache-Bust für admin.css/admin.js – bei jeder Änderung hochzählen
 
 function pg_h($s){ return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
 
@@ -227,6 +227,7 @@ function pg_mx_nav($active){
     $h .= '<a class="btn btn-primary mx-new" href="mail.php?tab=compose">' . pg_icon('edit') . 'Verfassen</a>'
         . $fl('mail.php?tab=inbox', 'inbox', 'Posteingang', $active === 'inbox', $unread, $unread > 0)
         . $fl('mail.php?tab=sent', 'send', 'Gesendet', $active === 'sent', count(array_filter(pg_mail_sent_load(), fn($r) => (string) ($r['mb'] ?? 'main') === $cur)))
+        . $fl('mail.php?tab=inbox&box=trash', 'trash', 'Papierkorb', $active === 'trash')
         . (pg_can('mail') && pg_can('subscribers') ? $fl('mail.php?tab=newsletter', 'mega', 'Newsletter', $active === 'newsletter') : '')
         . '<div class="mx-nav-sep"></div>';
   }
@@ -1306,12 +1307,37 @@ function pg_mail_expand_games($html){
   $html = preg_replace_callback('#<p[^>]*>\s*\[\[spiel:([a-z0-9\-]+)\]\]\s*</p>#i', fn($m) => pg_mail_game_card($m[1]), $html);
   return preg_replace_callback('#\[\[spiel:([a-z0-9\-]+)\]\]#i', fn($m) => pg_mail_game_card($m[1]), $html);
 }
+/* Antwort/Weiterleitung: Nachricht in [eigener Text, Verlauf] teilen. Der Verlauf beginnt mit einer der Einleitungen,
+   die das Postfach selbst vor das Zitat setzt – direkt gefolgt vom Zitat:
+   „Am 28.11.2026 um 14:03 schrieb …:“ (Antworten) · „---------- Weitergeleitete Nachricht ----------“ (Weiterleiten) ·
+   „— Deine Nachricht vom … —“ (Antwort auf eine Kontakt-Anfrage). Ohne erkennbaren Verlauf: [ganze Nachricht, '']. */
+function pg_mail_split_history($html){
+  $html = (string) $html;
+  if (!preg_match_all('#<p style="[^"]*">((?:(?!</p>).)*)</p>\s*(?=<blockquote\b)#s', $html, $m, PREG_OFFSET_CAPTURE)) return [$html, ''];
+  foreach ($m[1] as $i => $hit) {
+    $t = trim(html_entity_decode(strip_tags(str_replace('<br>', "\n", $hit[0])), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+    if (preg_match('/^Am \d{1,2}\.\d{1,2}\.\d{4} um \d{1,2}:\d{2} schrieb .+:$/su', $t)
+        || preg_match('/^-{4,}\s*Weitergeleitete Nachricht\s*-{4,}/u', $t)
+        || preg_match('/^—\s*Deine Nachricht vom .+—$/u', $t)) {
+      $at = $m[0][$i][1];
+      return [substr($html, 0, $at), substr($html, $at)];
+    }
+  }
+  return [$html, ''];
+}
 /* Fertiges HTML für eine persönliche Mail (Verfassen/Antworten) inkl. Signatur.
-   $opts: html (bool, Nachricht ist HTML aus dem Editor), sig (Signatur-ID, '' = keine, null = Standard) */
+   $opts: html (bool, Nachricht ist HTML aus dem Editor), sig (Signatur-ID, '' = keine, null = Standard)
+   Bei Antworten & Weiterleitungen steht die Signatur direkt unter dem neuen Text – darunter erst der Verlauf. */
 function pg_mail_build_personal($message, $opts = []){
   $msg = pg_mail_message_html($message, !empty($opts['html']));
-  $body = '<div style="color:#d7d7df;line-height:1.7;font-size:15px;padding:6px 0">' . $msg . '</div>' . pg_mail_signature(array_key_exists('sig', $opts) ? $opts['sig'] : null);
-  return pg_mail_shell($body, mb_substr(pg_mail_html_to_text($msg), 0, 90));
+  $sig = pg_mail_signature(array_key_exists('sig', $opts) ? $opts['sig'] : null);
+  $wrap = fn($h) => '<div style="color:#d7d7df;line-height:1.7;font-size:15px;padding:6px 0">' . $h . '</div>';
+  [$own, $hist] = pg_mail_split_history($msg);
+  $own = preg_replace('#(<p style="[^"]*"><br></p>\s*)+$#', '', $own);   // Leerzeilen vor der Signatur weg
+  $split = $hist !== '' && trim(strip_tags($own)) !== '';
+  if ($split && $sig !== '') $body = $wrap($own) . $sig . '<div style="height:26px;line-height:26px">&nbsp;</div>' . $wrap($hist);
+  else $body = $wrap($msg) . $sig;                                             // neue Mail – oder Antwort unter dem Zitat: Signatur am Ende
+  return pg_mail_shell($body, mb_substr(pg_mail_html_to_text($split ? $own : $msg), 0, 90));   // Vorschauzeile im Posteingang: der neue Text
 }
 /* Fertiges HTML für eine Newsletter-Mail inkl. Abmeldelink. */
 function pg_mail_build_newsletter($message, $unsubLink, $opts = []){
@@ -1388,7 +1414,7 @@ function pg_mail_from(){
 /* ---- Postausgang / Gesendet (lokal protokollieren, was aus dem Dashboard rausging) ---- */
 const PG_MAIL_SENT_FILE = __DIR__ . '/../data/mail_sent.json';
 function pg_mail_sent_load(){ $l = pg_load_json(PG_MAIL_SENT_FILE); return is_array($l) ? $l : []; }
-function pg_mail_sent_log($to, $subject, $html, $atts = [], $from = ''){
+function pg_mail_sent_log($to, $subject, $html, $atts = [], $from = '', $extra = []){
   $list = pg_mail_sent_load();
   $id = bin2hex(random_bytes(5));
   $row = [
@@ -1400,6 +1426,7 @@ function pg_mail_sent_log($to, $subject, $html, $atts = [], $from = ''){
     'by'      => (string) (pg_current_email() ?: ''),
   ];
   if ($from !== '') $row['from'] = mb_substr((string) $from, 0, 200);
+  foreach (['cc', 'bcc'] as $k) if (!empty($extra[$k])) $row[$k] = mb_substr((string) $extra[$k], 0, 2000);   // weitere Empfänger
   if (pg_mb_key() !== 'main') $row['mb'] = pg_mb_key();
   // Anhänge nur als Liste (Name + Größe) merken – die Dateien selbst liegen nicht im Protokoll
   if ($atts) $row['atts'] = array_map(fn($a) => ['name' => (string) ($a['name'] ?? ''), 'size' => (int) strlen((string) ($a['data'] ?? ''))], $atts);
@@ -1435,9 +1462,38 @@ function pg_mail_mime($html, $text, $atts = []){
   return ['multipart/mixed; boundary="' . $b2 . '"', $body];
 }
 
+/* Adressen aus einem Eingabefeld (Cc/Bcc): getrennt durch Komma, Semikolon, Leerzeichen oder Zeilenumbruch,
+   auch „Name <adresse>“ und „Nachname, Vorname <adresse>“ (wie aus Outlook kopiert).
+   → [gültige Adressen ohne Doppelte, erster ungültiger Eintrag oder ''] */
+function pg_mail_addr_list($s){
+  $parts = preg_split('/[,;\r\n]+/', (string) $s);
+  $out = []; $bad = '';
+  foreach ($parts as $i => $p) {
+    $p = trim($p);
+    if ($p === '') continue;
+    preg_match_all('/[^\s<>,;"\'()]+@[^\s<>,;"\'()]+/u', $p, $m);
+    foreach ($m[0] as $a) {
+      $a = rtrim($a, '.');
+      if (filter_var($a, FILTER_VALIDATE_EMAIL)) $out[strtolower($a)] ??= $a;          // erste Schreibweise behalten
+      elseif ($bad === '') $bad = mb_substr($a, 0, 80);
+    }
+    // Teil ohne Adresse: nur in Ordnung als „Nachname,“ vor „Vorname <adresse>“ – sonst fehlt hier eine Adresse
+    if (!$m[0] && $bad === '' && (strpos($p, '@') !== false || !preg_match('/<[^<>]*@[^<>]*>/', (string) ($parts[$i + 1] ?? '')))) $bad = mb_substr($p, 0, 80);
+  }
+  return [array_values($out), $bad];
+}
+// Absender-Adressen des aktiven Postfachs (für „Allen antworten“: sich selbst nicht in Cc setzen)
+function pg_mail_own_addrs(){
+  $c = pg_mail_config(); $o = [];
+  foreach ([$c['from_email'] ?? '', $c['smtp_user'] ?? '', $c['imap_user'] ?? ''] as $a) if (filter_var($a, FILTER_VALIDATE_EMAIL)) $o[strtolower($a)] = true;
+  if (pg_mb_key() !== 'main' && ($m = pg_mailbox_find(pg_mb_key()))) $o[strtolower((string) $m['email'])] = true;
+  return $o;
+}
+
 /* Zentrale Versandfunktion: nutzt SMTP, wenn konfiguriert, sonst mail().
    $html = vollständiges HTML (z. B. via pg_mail_shell). Jede Mail bekommt automatisch einen Text-Teil.
-   $opts: text (eigener Text-Teil), attachments (s. pg_mail_mime), headers (z. B. In-Reply-To). */
+   $opts: text (eigener Text-Teil), attachments (s. pg_mail_mime), headers (z. B. In-Reply-To),
+          cc / bcc (Listen weiterer Empfänger – Bcc steht in keiner Kopfzeile). */
 function pg_send_mail($to, $subject, $html, $replyTo = '', $opts = []){
   [$fromName, $fromEmail] = pg_mail_from();
   $studioEmail = $fromEmail;
@@ -1451,11 +1507,20 @@ function pg_send_mail($to, $subject, $html, $replyTo = '', $opts = []){
     $k = preg_replace('/[^A-Za-z0-9\-]/', '', (string) $k); $v = str_replace(["\r", "\n"], ' ', (string) $v);
     if ($k !== '' && trim($v) !== '') $extra .= $k . ': ' . $v . "\r\n";
   }
+  // weitere Empfänger: nur gültige Adressen, keine Doppelten (auch nicht mit „An“)
+  $rc = function ($l) use ($to) {
+    $o = [];
+    foreach ((array) $l as $a) { $a = trim((string) $a); if ($a !== '' && strcasecmp($a, (string) $to) !== 0 && filter_var($a, FILTER_VALIDATE_EMAIL) && !preg_match('/[\s<>,;]/', $a)) $o[strtolower($a)] ??= $a; }
+    return $o;
+  };
+  $cc = $rc($opts['cc'] ?? []); $bcc = array_values(array_diff_key($rc($opts['bcc'] ?? []), $cc)); $cc = array_values($cc);
+  if ($cc) $extra .= 'Cc: ' . implode(",\r\n ", array_map(fn($a) => '<' . $a . '>', $cc)) . "\r\n";
+  $more = array_merge($cc, $bcc);
   if (pg_mail_configured_send()) {
-    $ok = pg_smtp_send($to, $subject, $ctype, $body, $fromName, $fromEmail, $replyTo, $extra);
+    $ok = pg_smtp_send($to, $subject, $ctype, $body, $fromName, $fromEmail, $replyTo, $extra, $more);
     // Persönliche Adresse vom Mailserver abgelehnt? → über die Studio-Adresse senden, Antworten an die Person
     if (!$ok && strcasecmp($fromEmail, $studioEmail) !== 0) {
-      $ok = pg_smtp_send($to, $subject, $ctype, $body, $fromName, $studioEmail, $replyTo ?: $fromEmail, $extra);
+      $ok = pg_smtp_send($to, $subject, $ctype, $body, $fromName, $studioEmail, $replyTo ?: $fromEmail, $extra, $more);
       if ($ok) $GLOBALS['pg_mail_last'] = ['from' => $studioEmail, 'fallback' => true];
     }
     return $ok;
@@ -1464,13 +1529,15 @@ function pg_send_mail($to, $subject, $html, $replyTo = '', $opts = []){
   $fn = '=?UTF-8?B?' . base64_encode($fromName) . '?=';
   $headers = "From: {$fn} <{$fromEmail}>\r\n"
     . ($replyTo ? "Reply-To: {$replyTo}\r\n" : "Reply-To: {$fromEmail}\r\n")
-    . $extra . "MIME-Version: 1.0\r\nContent-Type: {$ctype}";
+    . $extra . ($bcc ? 'Bcc: ' . implode(', ', $bcc) . "\r\n" : '') . "MIME-Version: 1.0\r\nContent-Type: {$ctype}";
   $subj = '=?UTF-8?B?' . base64_encode($subject) . '?=';
   return @mail($to, $subj, $body, $headers);
 }
 
-/* Minimaler SMTP-Client (fsockopen) – ohne Abhängigkeiten, für All-Inkl geeignet. */
-function pg_smtp_send($to, $subject, $ctype, $mimeBody, $fromName, $fromEmail, $replyTo = '', $extraHeaders = ''){
+/* Minimaler SMTP-Client (fsockopen) – ohne Abhängigkeiten, für All-Inkl geeignet.
+   $more = weitere Empfänger (Cc/Bcc) – lehnt der Server einen ab, geht die Mail an niemanden raus. */
+function pg_smtp_send($to, $subject, $ctype, $mimeBody, $fromName, $fromEmail, $replyTo = '', $extraHeaders = '', $more = []){
+  unset($GLOBALS['pg_mail_last']['rejected']);                             // gilt nur für den letzten Versuch
   $c = pg_mail_config();
   $host = $c['smtp_host']; $port = (int)$c['smtp_port'] ?: 587;
   $secure = $c['smtp_secure']; // 'ssl' | 'tls' | ''
@@ -1509,7 +1576,8 @@ function pg_smtp_send($to, $subject, $ctype, $mimeBody, $fromName, $fromEmail, $
   // Bei Ablehnung sofort sauber abbrechen (kein halber Versand)
   $abort = function () use ($cmd, $fp) { $cmd('RSET'); $cmd('QUIT'); fclose($fp); return false; };
   if ($code($cmd('MAIL FROM:<' . $fromEmail . '>')) !== 250) return $abort();
-  if ($code($cmd('RCPT TO:<' . $to . '>')) >= 400) return $abort();
+  foreach (array_merge([$to], (array) $more) as $rcpt)                    // jeder Empfänger einzeln – auch Cc/Bcc
+    if ($code($cmd('RCPT TO:<' . $rcpt . '>')) >= 400) { $GLOBALS['pg_mail_last']['rejected'] = (string) $rcpt; return $abort(); }
   if ($code($cmd('DATA')) !== 354) return $abort();
 
   $fn = '=?UTF-8?B?' . base64_encode($fromName) . '?=';
@@ -1538,7 +1606,7 @@ function pg_imap_mailbox($folder = 'INBOX'){
   return '{' . $c['imap_host'] . ':' . ((int)$c['imap_port'] ?: 993) . $sec . '}' . $folder;
 }
 function pg_imap_connect($folder = 'INBOX'){
-  if (!pg_imap_available() || !pg_mail_configured_recv()) return null;
+  if (!pg_imap_available() || !pg_mail_configured_recv() || (string) $folder === '') return null;   // leerer Name wäre der Posteingang
   static $clean = false;   // IMAP-Hinweise am Ende abholen, sonst landen sie als PHP-Notice im Fehlerlog
   if (!$clean) {
     register_shutdown_function(function () { @imap_errors(); @imap_alerts(); }); $clean = true;
@@ -2062,9 +2130,11 @@ function pg_load_json($file){
 }
 function pg_save_json($file, $data){
   $json = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-  $tmp  = $file . '.tmp';
-  if (file_put_contents($tmp, $json, LOCK_EX) === false) return false;
-  return rename($tmp, $file);
+  // eigene Zwischendatei je Speichervorgang: zwei gleichzeitige Speicherungen kommen sich nicht in die Quere
+  $tmp  = $file . '.' . bin2hex(random_bytes(4)) . '.tmp';
+  if (file_put_contents($tmp, $json, LOCK_EX) === false) { @unlink($tmp); return false; }
+  if (!@rename($tmp, $file)) { @unlink($tmp); return false; }
+  return true;
 }
 
 function pg_slugify($s){
@@ -3182,6 +3252,95 @@ function pg_imap_attachment_data($mbox, $uid, $partNo){
   return null;
 }
 // Message-ID + References für Antworten im selben Verlauf
+/* ---- Papierkorb: der Ordner auf dem Mailserver (wie im Webmailer/Handy) – hier wird nie endgültig gelöscht ---- */
+// Ordnername des Papierkorbs (Server-Schreibweise) – gängige Namen; mit $create wird „Trash“ angelegt, falls es keinen gibt.
+// Das Ergebnis merkt sich die Sitzung je Postfach.
+function pg_imap_trash_folder($mbox = null, $create = false){
+  $key = pg_mb_key();
+  $cached = $_SESSION['pg_mx_trash'][$key] ?? '';
+  if (is_string($cached) && $cached !== '') return $cached;
+  $conn = $mbox ?: pg_imap_connect('INBOX');
+  if (!$conn) return '';
+  $ref = pg_imap_mailbox('');
+  $names = []; $delim = '.';
+  foreach ((array) (@imap_getmailboxes($conn, $ref, '*') ?: []) as $f) {
+    if (!is_object($f) || ($f->attributes & LATT_NOSELECT)) continue;
+    $n = (string) preg_replace('/^\{[^}]*\}/', '', (string) $f->name);   // „{server…}Ordner“ → „Ordner“
+    if ($n === '' || strcasecmp($n, 'INBOX') === 0) { if (!empty($f->delimiter)) $delim = $f->delimiter; continue; }
+    $names[] = $n; if (!empty($f->delimiter)) $delim = $f->delimiter;
+  }
+  $leaf = function ($n) use ($delim) {
+    $l = ($p = strrpos($n, $delim)) !== false ? substr($n, $p + 1) : $n;
+    if (strpos($l, '&') !== false && function_exists('mb_convert_encoding')) $l = (string) @mb_convert_encoding($l, 'UTF-8', 'UTF7-IMAP');
+    return mb_strtolower(trim($l));
+  };
+  $found = '';
+  foreach (['trash', 'papierkorb', 'deleted items', 'deleted messages', 'gelöschte elemente', 'gelöschte objekte', 'deleted', 'bin'] as $w) {
+    $hits = array_values(array_filter($names, fn($n) => $leaf($n) === $w));
+    if ($hits) { usort($hits, fn($a, $b) => strlen($a) <=> strlen($b)); $found = $hits[0]; break; }
+  }
+  if ($found === '' && $create) {
+    $pre = ($names && count(array_filter($names, fn($n) => stripos($n, 'INBOX' . $delim) === 0)) === count($names)) ? 'INBOX' . $delim : '';   // Server legt alles unter INBOX an
+    if (@imap_createmailbox($conn, $ref . $pre . 'Trash')) { @imap_subscribe($conn, $ref . $pre . 'Trash'); $found = $pre . 'Trash'; }
+  }
+  if (!$mbox) @imap_close($conn);
+  if ($found !== '') $_SESSION['pg_mx_trash'][$key] = $found;
+  return $found;
+}
+// Nachrichten (UIDs) in einen anderen Ordner verschieben: erst kopieren – nur wenn das klappt, im alten Ordner entfernen.
+// Lösch-Markierungen anderer Mailprogramme in diesem Ordner bleiben unberührt (kurz aufgehoben und danach wieder gesetzt).
+function pg_imap_move($mbox, $uids, $target){
+  $uids = array_values(array_unique(array_filter(array_map('intval', (array) $uids), fn($u) => $u > 0 && @imap_msgno($mbox, $u))));
+  if (!$uids || (string) $target === '') return 0;
+  $set = implode(',', $uids);
+  if (!@imap_mail_copy($mbox, $set, (string) $target, CP_UID)) return 0;    // Kopie fehlgeschlagen → nichts entfernt
+  $keep = array_values(array_diff(array_map('intval', @imap_search($mbox, 'DELETED', SE_UID) ?: []), $uids));
+  @imap_setflag_full($mbox, $set, '\\Deleted', ST_UID);
+  if ($keep) @imap_clearflag_full($mbox, implode(',', $keep), '\\Deleted', ST_UID);
+  @imap_expunge($mbox);
+  if ($keep) @imap_setflag_full($mbox, implode(',', $keep), '\\Deleted', ST_UID);
+  return count($uids);
+}
+// Message-IDs der UIDs (für „Rückgängig“: die Mail im Zielordner wiederfinden)
+function pg_imap_msgids($mbox, $uids){
+  $out = [];
+  foreach ((array) $uids as $u) {
+    $no = @imap_msgno($mbox, (int) $u); $h = $no ? @imap_headerinfo($mbox, $no) : null;
+    $mid = trim((string) ($h->message_id ?? ''));
+    if (preg_match('/^<[^<>\s]{3,250}>$/', $mid)) $out[] = $mid;
+  }
+  return $out;
+}
+// UIDs zu Message-IDs (die neuesten $scan Nachrichten des Ordners durchsuchen)
+function pg_imap_find_msgids($mbox, $mids, $scan = 60){
+  $want = array_flip((array) $mids); $out = [];
+  $n = (int) @imap_num_msg($mbox);
+  for ($i = $n; $i >= 1 && $i > $n - $scan && $want; $i--) {
+    $h = @imap_headerinfo($mbox, $i);
+    $mid = trim((string) ($h->message_id ?? ''));
+    if ($mid !== '' && isset($want[$mid])) { $out[] = (int) @imap_uid($mbox, $i); unset($want[$mid]); }
+  }
+  return $out;
+}
+
+// Empfänger einer Mail (imap_headerinfo → to / cc) als [['name' => …, 'email' => …], …] – ohne Doppelte
+function pg_imap_addrs($list){
+  $out = [];
+  foreach ((array) $list as $a) {
+    if (!is_object($a) || empty($a->mailbox) || empty($a->host) || $a->host === '.SYNTAX-ERROR.') continue;
+    $e = $a->mailbox . '@' . $a->host;
+    if (!filter_var($e, FILTER_VALIDATE_EMAIL)) continue;
+    $out[strtolower($e)] = ['name' => isset($a->personal) ? trim(pg_imap_decode($a->personal), " \"'") : '', 'email' => $e];
+  }
+  return array_values($out);
+}
+// Kopfdaten einer Mail per UID: An, Cc → ['to' => […], 'cc' => […]]
+// Aus den rohen Kopfzeilen gelesen: nach imap_fetch_overview liefert imap_headerinfo nur noch die erste Adresse.
+function pg_imap_recipients($mbox, $uid){
+  $raw = (string) @imap_fetchheader($mbox, (int) $uid, FT_UID);
+  $h = $raw !== '' ? @imap_rfc822_parse_headers($raw) : null;
+  return ['to' => $h ? pg_imap_addrs($h->to ?? []) : [], 'cc' => $h ? pg_imap_addrs($h->cc ?? []) : []];
+}
 function pg_imap_thread_headers($mbox, $uid){
   $no = @imap_msgno($mbox, $uid);
   if (!$no) return [];
