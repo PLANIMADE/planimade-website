@@ -1,11 +1,11 @@
 {
   "schema": 1,
-  "version": "0.1.31",
+  "version": "0.1.32",
   "electron": "45.6.1",
   "codex": "0.175.0",
   "platform": "win32",
   "arch": "x64",
-  "size": 8563740,
-  "blob": "211ed9e4173ec42f0801f108f1b0f60ff45d9c1d",
-  "sha256": "0c6a1673fbea430636dc2422ebd0f9ff80fec4a15095c5c55403429bdcf22d26"
+  "size": 9358698,
+  "blob": "eb3ccc4ff4956858a0804931a068c26002e0c1be",
+  "sha256": "0a8be738fe8ca92028145889e91149ffeae79fd21363f39d536737fb854a000c"
 }
