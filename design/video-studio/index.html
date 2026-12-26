@@ -1,0 +1,1326 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Video-Studio Konzept</title>
+<meta name="claude:search" content="Klickbarer Dummy und Konzept für ein KI-Video-Studio im PLANIGAMES-Admin: Shorts für TikTok, Instagram Reels und YouTube Shorts vom Thema über Skript, Stimme, automatischen Schnitt, Thumbnail und SEO-Texte bis zur geplanten Veröffentlichung. Dunkle Admin-Oberfläche mit Assistent in sechs Schritten, Upload-Plan, Archiv, Einstellungen, Kostenrechner und Machbarkeits-Check. Ähnlich einem Social-Media-Planer mit Videoschnitt.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--fnt:#5c5c67;--bg:#08080a;--pn:#111114;--p2:#17171b;--p3:#1e1e23;--p4:#26262c;--ln:rgba(255,255,255,.075);--ln2:rgba(255,255,255,.12);--ln3:rgba(255,255,255,.2);--ink:#f3f3f6;--ink2:#b9b9c4;--mut:#8b8b97;--acc:#ff7d1a;--acc2:#ffab3d;--ok:#3ddc97;--warn:#ffc53d;--bad:#ff6b6b;--info:#6ea8ff;--vio:#b197fc;--accs:rgba(255,125,26,.12);--accl:rgba(255,125,26,.42);--f:"Archivo",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;--m:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--bg);scroll-padding-top:72px}
+body{margin:0;background:radial-gradient(1000px 520px at 6% -10%,rgba(255,125,26,.08),transparent 60%),var(--bg);color:var(--ink);font:15px/1.5 var(--f);-webkit-font-smoothing:antialiased;overflow-x:clip}
+h1,h2,h3{font-stretch:116%;font-weight:700;letter-spacing:-.01em;line-height:1.1;margin:0}
+h1{font-size:clamp(30px,3.4vw,42px)}h2{font-size:19px}h3{font-size:16px}
+p{margin:0}a{color:inherit}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.ic{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.mut{color:var(--mut)}.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.mono{font-family:var(--m);font-size:13px}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+
+/* Rahmen wie im Admin */
+.app{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}
+.side{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 14px;border-right:1px solid var(--ln);background:rgba(8,8,10,.6)}
+.brand{display:flex;gap:11px;align-items:center;padding:4px 8px 16px}
+.mark{width:32px;height:32px;border-radius:10px;flex:none;display:grid;place-items:center;background:linear-gradient(135deg,var(--acc2),var(--acc));box-shadow:0 8px 24px -8px var(--acc)}
+.mark i{width:11px;height:11px;background:#0b0b0d;transform:rotate(45deg);border-radius:2px}
+.brand b{display:block;font-stretch:118%;font-weight:600;letter-spacing:.08em;font-size:15px;line-height:1.1}.brand b span{color:var(--acc)}
+.brand small{display:block;color:var(--fnt);font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;margin-top:2px}
+.ng{margin:16px 10px 6px;font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;font-weight:600;color:var(--fnt)}
+.nv{display:flex;gap:11px;align-items:center;padding:7px 10px;border-radius:10px;color:var(--ink2);text-decoration:none;font-size:13.5px;font-weight:500}
+span.nv{cursor:default}
+.nv.on{background:linear-gradient(90deg,rgba(255,125,26,.17),rgba(255,125,26,.035));color:var(--ink)}.nv.on .ic{color:var(--acc)}
+.nv .new{margin-left:auto;font-size:12px;background:var(--acc);color:#1d0e00;border-radius:999px;padding:0 8px;font-weight:700}
+.side-note{margin:18px 10px 0;font-size:13px;color:var(--mut)}
+.top{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:14px clamp(16px,3vw,32px);border-bottom:1px solid var(--ln)}
+.crumb{color:var(--mut);font-size:14px;display:flex;gap:8px;align-items:center}.crumb b{color:var(--ink)}
+.crumb .mark{width:24px;height:24px;border-radius:8px;box-shadow:none;display:none}.crumb .mark i{width:8px;height:8px}
+.dummy{font-size:13px;color:var(--warn);border:1px solid rgba(255,197,61,.35);background:rgba(255,197,61,.08);padding:4px 12px;border-radius:999px}
+.wrap{max-width:1340px;padding:22px clamp(16px,3vw,32px) 60px}
+.head{display:flex;gap:16px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;margin-bottom:16px}
+.head p{color:var(--ink2);margin-top:8px;max-width:62ch}
+.head-a{display:flex;gap:10px;flex-wrap:wrap}
+.tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--ln);margin-bottom:20px;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs a{flex:none;display:flex;gap:8px;align-items:center;padding:11px 14px;color:var(--ink2);text-decoration:none;font-size:14px;font-weight:600;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs a.on{color:var(--ink);border-color:var(--acc)}
+.tabs a.cpt{color:var(--acc2)}
+@media(max-width:1000px){.app{grid-template-columns:minmax(0,1fr)}.side{display:none}.crumb .mark{display:grid}}
+
+/* Bausteine */
+.card{background:var(--pn);border:1px solid var(--ln);border-radius:16px;padding:18px;box-shadow:0 1px 0 rgba(255,255,255,.03) inset,0 24px 60px -30px rgba(0,0,0,.8)}
+.card-h{display:flex;gap:10px;align-items:baseline;justify-content:space-between;flex-wrap:wrap;margin-bottom:14px}
+.card-h>.btn,.card-h>a.btn{margin-left:auto}
+.btn{display:inline-flex;gap:8px;align-items:center;justify-content:center;min-height:42px;padding:0 16px;border-radius:11px;border:1px solid var(--ln2);background:var(--p2);color:var(--ink);font-weight:600;font-size:14px;text-decoration:none;cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--p3);border-color:var(--ln3)}
+.btn.pri{border-color:transparent;color:#1d0e00;font-weight:700;background:linear-gradient(110deg,var(--acc2),var(--acc))}
+.btn.pri:hover{filter:brightness(1.07);background:linear-gradient(110deg,var(--acc2),var(--acc))}
+.btn.gh{background:transparent;border-color:transparent;color:var(--ink2)}.btn.gh:hover{background:var(--p2)}
+.btn.sm{min-height:34px;padding:0 12px;font-size:13px;border-radius:9px}
+.btn.dng{color:var(--bad);border-color:rgba(255,107,107,.35)}
+.btn:disabled{opacity:.45;cursor:not-allowed;filter:none}
+.pill{display:inline-flex;gap:6px;align-items:center;font-size:12.5px;font-weight:600;padding:2px 10px;border-radius:999px;border:1px solid var(--ln2);color:var(--ink2);white-space:nowrap}
+.pill i{width:7px;height:7px;border-radius:50%;background:currentColor}
+.st-v{color:var(--vio)}.st-i{color:var(--info)}.st-w{color:var(--warn)}.st-a{color:var(--acc2)}.st-o{color:var(--ok)}
+.pl{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:var(--ink2);padding:1px 8px;border-radius:7px;background:var(--p3)}
+.pl::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--c)}
+.pl.yt{--c:#ff5d5d}.pl.ig{--c:#f472b6}.pl.tt{--c:#2ee6e0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+@media(max-width:860px){.grid2,.grid3{grid-template-columns:minmax(0,1fr)}}
+.lbl{display:block;font-size:13px;font-weight:600;color:var(--ink2);margin:0 0 6px}
+.fld{margin-bottom:16px}
+input[type=text],input[type=date],input[type=time],input[type=number],select,textarea{width:100%;min-height:44px;padding:10px 12px;font-size:16px;background:var(--p2);border:1px solid var(--ln2);border-radius:11px;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--accl);box-shadow:0 0 0 3px var(--accs)}
+textarea{min-height:96px;resize:vertical;line-height:1.5}
+textarea[readonly],input[readonly]{opacity:.6}
+.hint{font-size:13px;color:var(--mut);margin-top:6px}
+.cnt{font-family:var(--m);font-size:12.5px;color:var(--mut);float:right}.cnt.over{color:var(--bad)}
+.seg{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;background:var(--p2);border:1px solid var(--ln2);border-radius:12px}
+.seg button{min-height:36px;padding:0 14px;border:0;border-radius:9px;background:transparent;color:var(--ink2);font-weight:600;font-size:14px;cursor:pointer}
+.seg button.on{background:var(--p4);color:var(--ink)}
+.chk{display:flex;gap:10px;align-items:flex-start;padding:10px 0;cursor:pointer;font-size:14px}
+.chk input{width:18px;height:18px;margin:2px 0 0;accent-color:var(--acc);flex:none}
+.opt{display:flex;flex-direction:column;justify-content:flex-start;text-align:left;width:100%;padding:14px;border-radius:13px;border:1px solid var(--ln2);background:var(--p2);cursor:pointer}
+.opt:hover{border-color:var(--ln3)}
+.opt.on{border-color:var(--accl);background:linear-gradient(180deg,var(--accs),transparent 70%),var(--p2)}
+.opt b{display:block;font-size:14.5px}.opt span{display:block;font-size:13px;color:var(--mut);margin-top:3px}
+.drop{display:flex;gap:12px;align-items:center;justify-content:center;padding:18px;border:1.5px dashed var(--ln3);border-radius:14px;color:var(--ink2);cursor:pointer;text-align:center;font-size:14px}
+.drop.over,.drop:hover{border-color:var(--acc);background:var(--accs)}
+.note{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:12px;background:var(--p2);border:1px solid var(--ln2);font-size:14px;color:var(--ink2)}
+.note .ic{margin-top:1px}
+.note.w{border-color:rgba(255,197,61,.35);background:rgba(255,197,61,.07)}.note.w .ic{color:var(--warn)}
+.note.a{border-color:var(--accl);background:var(--accs)}.note.a .ic{color:var(--acc)}
+.note.g{border-color:rgba(61,220,151,.3);background:rgba(61,220,151,.07)}.note.g .ic{color:var(--ok)}
+.note b{color:var(--ink)}
+.bar{display:block;height:6px;border-radius:9px;background:var(--p4);overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--acc2),var(--acc));border-radius:9px}
+.empty{color:var(--mut);font-size:13px;padding:6px 2px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,40px);opacity:0;pointer-events:none;background:var(--p3);border:1px solid var(--ln3);padding:11px 18px;border-radius:12px;font-size:14px;font-weight:600;transition:.25s;z-index:60;max-width:calc(100vw - 32px)}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* Übersicht */
+.ov{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:16px;margin-bottom:16px}
+@media(max-width:1180px){.ov{grid-template-columns:minmax(0,1fr)}}
+.board{display:grid;grid-template-columns:repeat(5,minmax(132px,1fr));align-items:start;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:4px}
+.col{scroll-snap-align:start;background:var(--p2);border:1px solid var(--ln);border-radius:13px;padding:10px;display:flex;flex-direction:column;gap:8px;min-height:150px}
+.col-h{display:flex;gap:8px;align-items:center;font-size:13.5px;font-weight:700;padding:2px 4px}
+.col-h .n{margin-left:auto;font-family:var(--m);font-size:12.5px;color:var(--mut)}
+.dot{width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}
+.vc{display:block;width:100%;text-align:left;padding:11px;border-radius:11px;border:1px solid var(--ln2);background:var(--pn);cursor:pointer}
+.vc:hover{border-color:var(--ln3)}
+.vc b{display:block;font-size:13.5px;line-height:1.35}
+.vc .row{margin-top:8px;gap:5px}
+.vc .meta{color:var(--mut);font-size:12.5px;margin-top:6px;display:block}
+.vc .bar{margin-top:9px}
+.rev h2{margin:12px 0 4px}
+.rev .row{margin-top:12px}
+.ov2{display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:16px}
+@media(max-width:1180px){.ov2{grid-template-columns:minmax(0,1fr)}}
+.qs{display:block;text-decoration:none;padding:20px;border-radius:16px;border:1px solid var(--ln2);background:linear-gradient(160deg,rgba(255,125,26,.10),transparent 55%),var(--pn)}
+.qs:hover{border-color:var(--accl)}
+.qs h3{display:flex;gap:10px;align-items:center;margin-bottom:8px}.qs h3 .ic{color:var(--acc)}
+.qs p{color:var(--ink2);font-size:14px}
+.qs ol{margin:12px 0 0;padding-left:18px;color:var(--mut);font-size:13.5px}
+.li{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--ln)}
+.li:first-of-type{border-top:0}
+.li .tm{font-family:var(--m);font-size:12.5px;color:var(--acc2);width:86px;flex:none}
+.li b{font-size:14px;display:block}
+.sys{display:grid;gap:2px}
+.sys div{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:9px 0;border-top:1px solid var(--ln);font-size:14px}
+.sys div:first-child{border-top:0}
+
+/* Telefon-Vorschau */
+.phone{position:relative;aspect-ratio:9/16;width:100%;max-width:260px;margin:0 auto;border-radius:30px;border:7px solid #000;background:#000;overflow:hidden;box-shadow:0 0 0 1px var(--ln3),0 30px 70px -20px rgba(0,0,0,.9)}
+.phone .sc{position:absolute;inset:0;overflow:hidden}
+.phone .sc svg{width:100%;height:100%;display:block;transform-origin:50% 45%;will-change:transform}
+.phone .bug{position:absolute;top:12px;left:12px;width:16px;height:16px;border-radius:50%;border:3px solid #fff;opacity:.85}
+.phone .ui{position:absolute;right:9px;bottom:84px;display:flex;flex-direction:column;gap:14px}
+.phone .ui i{width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,.22)}
+.cap{position:absolute;left:8%;right:8%;bottom:24%;text-align:center;font-weight:800;font-stretch:112%;font-size:clamp(15px,1.6vw,19px);line-height:1.15;color:#fff;text-shadow:0 2px 0 #000,0 0 12px rgba(0,0,0,.75);text-transform:uppercase;transition:opacity .1s}
+.cap.mid{bottom:44%}.cap.big{font-size:clamp(18px,2vw,23px)}
+.cap em{font-style:normal;color:var(--warn)}
+.pctl{display:flex;gap:10px;align-items:center;margin-top:12px}
+.pctl .tm{font-family:var(--m);font-size:12.5px;color:var(--mut);width:92px;flex:none;text-align:right}
+.pp{width:42px;height:42px;border-radius:50%;border:0;background:var(--p3);display:grid;place-items:center;cursor:pointer;flex:none}
+input[type=range]{width:100%;accent-color:var(--acc);height:28px}
+
+/* Assistent */
+.steps{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:18px;scrollbar-width:none}
+.steps::-webkit-scrollbar{display:none}
+.stp{flex:1 0 auto;display:flex;gap:10px;align-items:center;padding:10px 14px;border-radius:12px;border:1px solid var(--ln);background:var(--pn);font-size:14px;font-weight:600;color:var(--mut);cursor:pointer}
+.stp span{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--p3);font-family:var(--m);font-size:12.5px;flex:none}
+.stp.done{color:var(--ink2)}.stp.done span{background:rgba(61,220,151,.18);color:var(--ok)}
+.stp.on{color:var(--ink);border-color:var(--accl);background:var(--accs)}.stp.on span{background:var(--acc);color:#1d0e00}
+.stp:disabled{cursor:default}
+.wz{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+@media(max-width:1100px){.wz{grid-template-columns:minmax(0,1fr)}}
+.wz-f{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-top:18px;padding-top:16px;border-top:1px solid var(--ln)}
+.tpl{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.sugg{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.sugg button{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--ln2);background:transparent;color:var(--ink2);font-size:13px;cursor:pointer}
+.sugg .ic{width:15px;height:15px}
+.sugg button:hover{border-color:var(--accl);color:var(--ink)}
+.dup{margin:4px 0 16px}
+.dup .row{margin-top:12px}
+.vars{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media(max-width:1250px){.vars{grid-template-columns:minmax(0,1fr)}}
+.var{display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:14px;border:1px solid var(--ln2);background:var(--p2)}
+.var.on{border-color:var(--accl);background:linear-gradient(180deg,var(--accs),transparent 60%),var(--p2)}
+.var .hook{font-weight:700;font-size:15px;line-height:1.35}
+.var .say{font-size:14px;color:var(--ink2);line-height:1.55}
+.var ul{margin:0;padding-left:18px;font-size:13.5px;color:var(--mut)}
+.beats{display:flex;gap:2px;height:8px;border-radius:8px;overflow:hidden}
+.beatl{font-size:12.5px;color:var(--mut);margin:-4px 0 0}
+.lib{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.clip{position:relative;display:flex;flex-direction:column;text-align:left;padding:0;border-radius:12px;border:1px solid var(--ln2);background:var(--p2);overflow:hidden;cursor:pointer}
+.clip.on{border-color:var(--accl)}
+.clip .th{aspect-ratio:16/9;display:block}.clip .th svg{width:100%;height:100%;display:block}
+.clip .ck{position:absolute;top:8px;left:8px;width:22px;height:22px;border-radius:7px;background:rgba(0,0,0,.6);border:1px solid var(--ln3);display:grid;place-items:center}
+.clip.on .ck{background:var(--acc);border-color:var(--acc);color:#1d0e00}
+.clip .du{position:absolute;top:8px;right:8px;font-family:var(--m);font-size:12px;background:rgba(0,0,0,.65);padding:1px 6px;border-radius:6px}
+.clip .cb{padding:9px 10px}
+.clip .fn{font-size:13px;font-weight:600;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tags{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
+.tags span{font-size:12px;color:var(--ink2);background:var(--p4);border-radius:6px;padding:0 6px}
+.clip .use{display:block;font-size:12px;color:var(--acc2);margin-top:6px}
+.wave{display:flex;gap:3px;align-items:center;height:40px;margin-top:10px}
+.wave i{flex:1;border-radius:3px;background:var(--p4)}
+.wave.on i{background:var(--acc);animation:wv 1s ease-in-out infinite alternate}
+@keyframes wv{to{transform:scaleY(.35)}}
+.prog{display:grid;gap:8px;margin:6px 0 16px}
+.prog div{display:flex;gap:10px;align-items:center;font-size:14px;color:var(--mut)}
+.prog div.done{color:var(--ink2)}.prog div.done .ic{color:var(--ok)}
+.prog div.run{color:var(--ink)}.prog div.run .ic{color:var(--acc);animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.ic.spin{animation:spin 1s linear infinite}
+.tl{display:flex;height:42px;border-radius:9px;overflow:hidden;gap:2px;margin:8px 0 4px;cursor:pointer}
+.tl span{position:relative;display:flex;align-items:flex-end;padding:3px 5px;font-size:11.5px;color:#fff;font-weight:600;overflow:hidden;white-space:nowrap;background-size:cover}
+.tl span.cur{outline:2px solid var(--acc);outline-offset:-2px}
+.vers{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.vers button{min-height:34px;padding:0 12px;border-radius:9px;border:1px solid var(--ln2);background:var(--p2);font-weight:700;font-size:13px;cursor:pointer}
+.vers button.on{border-color:var(--accl);background:var(--accs)}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.facts div{background:var(--p2);border-radius:10px;padding:9px 11px;font-size:13px;color:var(--mut)}
+.facts b{display:block;color:var(--ink);font-size:16px}
+.chg{margin:8px 0 0;padding-left:18px;font-size:13.5px;color:var(--ink2)}
+.thumbs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;max-width:520px}
+.thumb{position:relative;aspect-ratio:9/16;border-radius:12px;overflow:hidden;border:2px solid transparent;cursor:pointer;background:#000;padding:0}
+.thumb.on{border-color:var(--acc)}
+.thumb svg{position:absolute;inset:0;width:100%;height:100%}
+.thumb::after{content:"";position:absolute;left:0;right:0;bottom:0;height:58%;background:linear-gradient(transparent,rgba(0,0,0,.8))}
+.thumb b,.thumb .lg{z-index:1}
+.thumb b{position:absolute;left:8%;right:8%;bottom:14%;color:#fff;font-weight:800;font-stretch:110%;font-size:clamp(14px,1.7vw,19px);line-height:1;text-transform:uppercase;text-align:left;text-shadow:0 2px 0 #000,0 0 14px rgba(0,0,0,.8);white-space:pre-line}
+.thumb .lg{position:absolute;top:8%;left:8%;width:14px;height:14px;border:3px solid #fff;border-radius:50%}
+.ptabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.ptabs button{min-height:38px;padding:0 14px;border-radius:10px;border:1px solid var(--ln2);background:var(--p2);font-weight:600;font-size:14px;cursor:pointer;display:inline-flex;gap:8px;align-items:center}
+.ptabs button.on{border-color:var(--accl);background:var(--accs)}
+.ptabs button.bad::after{content:"!";width:18px;height:18px;border-radius:50%;background:var(--bad);color:#1a0505;font-size:12px;font-weight:800;display:grid;place-items:center}
+.seo{display:grid;gap:4px;margin:4px 0 14px}
+.seo div{display:flex;gap:8px;align-items:center;font-size:13.5px;color:var(--ink2)}
+.seo .ic{width:16px;height:16px}
+.decl{font-size:13px;color:var(--mut);margin-top:10px}
+.done-box{text-align:center;padding:30px 18px}
+.done-box .ic{width:42px;height:42px;color:var(--ok)}
+.done-box h2{margin:10px 0 6px}
+.done-box p{color:var(--ink2)}
+
+/* Plan, Archiv */
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cal span{aspect-ratio:1;display:grid;place-items:center;font-size:13px;border-radius:9px;color:var(--ink2);position:relative}
+.cal .wd{aspect-ratio:auto;color:var(--mut);font-size:12px;padding:4px 0}
+.cal .has{background:var(--accs);color:var(--ink);font-weight:700;cursor:pointer}
+.cal .has::after{content:"";position:absolute;bottom:5px;width:5px;height:5px;border-radius:50%;background:var(--acc)}
+.cal .td{outline:1px solid var(--ln3)}
+.day{margin-bottom:16px}
+.day h3{font-size:14px;color:var(--mut);font-stretch:100%;font-weight:600;margin:0 0 8px}
+.it{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:12px 14px;border-radius:13px;border:1px solid var(--ln2);background:var(--p2);margin-bottom:8px}
+.it .tm{font-family:var(--m);font-size:14px;color:var(--acc2);width:52px}
+.it .tx{flex:1 1 220px}
+.it b{display:block;font-size:14.5px}
+.mem{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.mem span{font-size:13px;padding:3px 10px;border-radius:999px;background:var(--p3);color:var(--ink2)}
+.drw{position:fixed;inset:0;z-index:50;display:flex;justify-content:flex-end;background:rgba(0,0,0,.55)}
+.drw[hidden]{display:none}
+.drw-p{width:min(520px,100%);height:100%;overflow-y:auto;background:var(--pn);border-left:1px solid var(--ln2);padding:22px}
+.drw-h{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;margin-bottom:16px}
+.x{width:40px;height:40px;border-radius:10px;border:1px solid var(--ln2);background:var(--p2);display:grid;place-items:center;cursor:pointer;flex:none}
+
+/* Einstellungen */
+.acc{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:12px 0;border-top:1px solid var(--ln)}
+.acc:first-of-type{border-top:0}
+.acc .av{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--p3);font-weight:800;font-size:13px;flex:none}
+.acc .tx{flex:1 1 200px}
+.acc b{display:block;font-size:14.5px}
+.sw{display:flex;gap:5px;flex-wrap:wrap}.sw i{width:30px;height:30px;border-radius:8px;border:1px solid var(--ln2)}
+
+/* Konzept */
+.cnav{display:flex;gap:6px;overflow-x:auto;padding:2px 0 14px;scrollbar-width:none}
+.cnav::-webkit-scrollbar{display:none}
+.cnav a{flex:none;font-size:13.5px;font-weight:600;color:var(--ink2);text-decoration:none;padding:7px 12px;border-radius:999px;border:1px solid var(--ln2)}
+.cnav a:hover{border-color:var(--accl);color:var(--ink)}
+.sec{margin-top:26px}
+.sec>h2{font-size:clamp(21px,2.2vw,26px);margin-bottom:6px}
+.sec>p.lead{color:var(--ink2);max-width:75ch;margin-bottom:14px}
+.verdict{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px;padding:24px;border-radius:18px;border:1px solid var(--accl);background:linear-gradient(140deg,rgba(255,125,26,.16),rgba(255,125,26,.02) 60%),var(--pn)}
+@media(max-width:900px){.verdict{grid-template-columns:minmax(0,1fr)}}
+.verdict h2{font-size:clamp(24px,2.8vw,34px);margin-bottom:12px}
+.verdict p{color:var(--ink2);max-width:68ch}
+.verdict p+p{margin-top:10px}
+.kf{display:grid;gap:10px;align-content:start}
+.kf div{padding:14px 16px;border-radius:14px;background:rgba(0,0,0,.25);border:1px solid var(--ln2)}
+.kf b{display:block;font-size:clamp(22px,2.4vw,28px);font-stretch:112%;color:var(--acc2);line-height:1.1}
+.kf span{font-size:13.5px;color:var(--ink2)}
+.feas{display:grid;gap:6px}
+.fr{display:grid;grid-template-columns:150px minmax(0,1fr);gap:14px;align-items:start;padding:12px 14px;border-radius:12px;background:var(--pn);border:1px solid var(--ln)}
+.fr b{font-size:14.5px;display:block}.fr p{font-size:13.5px;color:var(--ink2);margin-top:2px}
+@media(max-width:640px){.fr{grid-template-columns:minmax(0,1fr);gap:6px}}
+.ft{display:inline-flex;gap:6px;align-items:center;font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;width:max-content}
+.ft.y{background:rgba(61,220,151,.12);color:var(--ok)}.ft.p{background:rgba(255,197,61,.12);color:var(--warn)}.ft.n{background:rgba(255,107,107,.12);color:var(--bad)}
+.ft .ic{width:15px;height:15px}
+.flow{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.fs{padding:14px;border-radius:14px;background:var(--pn);border:1px solid var(--ln2);position:relative}
+.fs .n{font-size:13px;font-weight:700;color:var(--acc2)}
+.fs b{display:block;font-size:14.5px;margin:4px 0}
+.fs p{font-size:13px;color:var(--ink2)}
+.fs .who{display:inline-block;margin-top:8px;font-size:12px;font-weight:700;padding:1px 8px;border-radius:6px;background:var(--p3);color:var(--ink2)}
+.arch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:stretch}
+@media(max-width:900px){.arch{grid-template-columns:minmax(0,1fr)}}
+.ab{padding:18px;border-radius:16px;background:var(--pn);border:1px solid var(--ln2)}
+.ab.hl{border-color:var(--accl)}
+.ab h3{display:flex;gap:10px;align-items:center;margin-bottom:6px}.ab h3 .ic{color:var(--acc)}
+.ab .wh{font-size:13px;color:var(--acc2);font-weight:600}
+.ab ul{margin:10px 0 0;padding-left:18px;font-size:13.5px;color:var(--ink2)}
+.ab li+li{margin-top:4px}
+.link{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:13px;color:var(--mut);margin:10px 0 0}
+.link span{padding:3px 10px;border-radius:999px;background:var(--p2);border:1px solid var(--ln2)}
+.code{position:relative;margin-top:12px}
+.code pre{margin:0;padding:16px;border-radius:12px;background:#0c0c0f;border:1px solid var(--ln2);font:13px/1.55 var(--m);color:#d8d8e0}
+.code .btn{position:absolute;top:8px;right:8px}
+.ai{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media(max-width:1150px){.ai{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.ai{grid-template-columns:minmax(0,1fr)}}
+.aic{padding:16px;border-radius:14px;background:var(--pn);border:1px solid var(--ln2)}
+.aic.rec{border-color:var(--accl);background:linear-gradient(180deg,var(--accs),transparent 60%),var(--pn)}
+.aic h3{margin:8px 0 6px}
+.aic p{font-size:13.5px;color:var(--ink2)}
+.prices{list-style:none;margin:10px 0;padding:0;display:grid;gap:4px;font-size:13.5px}
+.prices li{display:flex;justify-content:space-between;gap:10px;padding:5px 10px;border-radius:8px;background:rgba(0,0,0,.25)}
+.prices b{font-weight:600}
+.calc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:18px}
+@media(max-width:900px){.calc{grid-template-columns:minmax(0,1fr)}}
+.big{font-size:clamp(34px,4vw,48px);font-weight:800;font-stretch:115%;line-height:1;color:var(--acc2)}
+.br{display:grid;grid-template-columns:150px minmax(0,1fr) 70px;gap:10px;align-items:center;font-size:13.5px;padding:5px 0}
+.br .v{text-align:right;font-family:var(--m);font-size:12.5px;color:var(--ink2)}
+@media(max-width:520px){.br{grid-template-columns:110px minmax(0,1fr) 60px}}
+.plat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media(max-width:1000px){.plat{grid-template-columns:minmax(0,1fr)}}
+.pc h3{display:flex;gap:10px;align-items:center;margin-bottom:10px}
+.pr{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;padding:8px 0;border-top:1px solid var(--ln);font-size:13.5px;color:var(--ink2)}
+.pr b{color:var(--ink);display:block;font-size:13.5px}
+.pr .ic{width:18px;height:18px;margin-top:1px}
+.phases{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media(max-width:1100px){.phases{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.phases{grid-template-columns:minmax(0,1fr)}}
+.ph{padding:16px;border-radius:14px;background:var(--pn);border:1px solid var(--ln2)}
+.ph .n{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--acc);color:#1d0e00;font-weight:800;margin-bottom:8px}
+.ph p{font-size:13.5px;color:var(--ink2);margin-top:6px}
+.ph .ef{display:block;font-size:13px;color:var(--acc2);font-weight:600;margin-top:10px}
+.qa{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media(max-width:760px){.qa{grid-template-columns:minmax(0,1fr)}}
+.qa label{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:12px;background:var(--pn);border:1px solid var(--ln);font-size:14px;cursor:pointer}
+.qa input{width:18px;height:18px;margin-top:2px;accent-color:var(--acc);flex:none}
+.risk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(max-width:760px){.risk{grid-template-columns:minmax(0,1fr)}}
+.src{columns:2 300px;font-size:13.5px;color:var(--ink2);padding-left:18px;margin:0}
+.src li{margin-bottom:6px;break-inside:avoid}
+.src a{color:var(--acc2)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></symbol>
+<symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+<symbol id="i-archive" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v10a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19V9M10 13h4"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M4.9 4.9l1.7 1.7M17.4 17.4l1.7 1.7M2.8 12h2.4M18.8 12h2.4M4.9 19.1l1.7-1.7M17.4 6.6l1.7-1.7"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5zM4 5.5v16"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3"/></symbol>
+<symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5 2.8 19.5h18.4zM12 10v4.5M12 17.2v.3"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+<symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></symbol>
+<symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M7 4v16M17 4v16M3 8.5h4M3 15.5h4M17 8.5h4M17 15.5h4"/></symbol>
+<symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></symbol>
+<symbol id="i-hash" viewBox="0 0 24 24"><path d="M5 9h15M4 15h15M10 3 8 21M16 3l-2 18"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></symbol>
+<symbol id="i-cpu" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2.5v3M15 2.5v3M9 18.5v3M15 18.5v3M2.5 9h3M2.5 15h3M18.5 9h3M18.5 15h3"/></symbol>
+<symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18.5a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18 8.6a4 4 0 0 1-.5 9.9z"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+<symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 6.5 12 13l8.5-6.5"/></symbol>
+<symbol id="i-game" viewBox="0 0 24 24"><path d="M7 8h10a4 4 0 0 1 4 4v1.5a3.5 3.5 0 0 1-6.4 2L14 15h-4l-.6.5a3.5 3.5 0 0 1-6.4-2V12a4 4 0 0 1 4-4zM8 11v3M6.5 12.5h3"/></symbol>
+<symbol id="i-radio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/></symbol>
+<symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12 20 3M16.5 6.5l2.5 2.5"/></symbol>
+<symbol id="i-board" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16M15 4v11"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/></symbol>
+<symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4z"/></symbol>
+</defs></svg>
+
+<div class="app">
+  <aside class="side" aria-label="Admin-Menü (Dummy)">
+    <div class="brand"><span class="mark"><i></i></span><span><b>PLANI<span>GAMES</span></b><small>Studio-Cockpit</small></span></div>
+    <nav>
+      <a class="nv" href="#studio"><svg class="ic"><use href="#i-home"/></svg>Cockpit</a>
+      <p class="ng">Inhalte</p>
+      <span class="nv"><svg class="ic"><use href="#i-home"/></svg>Studio &amp; Startseite</span>
+      <span class="nv"><svg class="ic"><use href="#i-game"/></svg>Spiele</span>
+      <span class="nv"><svg class="ic"><use href="#i-book"/></svg>Devlog &amp; Patch Notes</span>
+      <p class="ng">Community</p>
+      <span class="nv"><svg class="ic"><use href="#i-mail"/></svg>Postfach</span>
+      <p class="ng">Spielbetrieb</p>
+      <span class="nv"><svg class="ic"><use href="#i-key"/></svg>Keys &amp; Presse</span>
+      <span class="nv"><svg class="ic"><use href="#i-radio"/></svg>FRONTLINERS</span>
+      <a class="nv on" href="#studio"><svg class="ic"><use href="#i-film"/></svg>Video-Studio<span class="new">neu</span></a>
+      <p class="ng">Planung &amp; Werkzeuge</p>
+      <span class="nv"><svg class="ic"><use href="#i-board"/></svg>Planungs-Board</span>
+      <span class="nv"><svg class="ic"><use href="#i-image"/></svg>Medien</span>
+    </nav>
+    <p class="side-note">Dummy: Nur das Video-Studio ist hier klickbar.</p>
+  </aside>
+  <div class="main">
+    <header class="top">
+      <div class="crumb"><span class="mark"><i></i></span>Spielbetrieb <span aria-hidden="true">›</span> <b>Video-Studio</b></div>
+      <span class="dummy">Klickbarer Dummy · Beispieldaten · es wird nichts hochgeladen</span>
+    </header>
+    <div class="wrap">
+      <section class="head">
+        <div>
+          <h1>Video-Studio</h1>
+          <p>Shorts für TikTok, Instagram Reels und YouTube Shorts – vom Thema über Skript, Stimme und Schnitt bis zur geplanten Veröffentlichung. Du gibst frei, der Rest läuft.</p>
+        </div>
+        <div class="head-a">
+          <a class="btn" href="#schnell"><svg class="ic"><use href="#i-upload"/></svg>Skript hochladen</a>
+          <a class="btn pri" href="#neu"><svg class="ic"><use href="#i-plus"/></svg>Neues Video</a>
+        </div>
+      </section>
+      <nav class="tabs" id="tabs" aria-label="Bereiche"></nav>
+      <main id="view"></main>
+    </div>
+  </div>
+</div>
+<div id="drawer" class="drw" hidden></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script>
+{
+const D = document, $ = (s, r = D) => r.querySelector(s), $$ = (s, r = D) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
+const ic = (n, c = '') => `<svg class="ic ${c}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const PL = {yt: 'YouTube Shorts', ig: 'Instagram Reels', tt: 'TikTok'};
+const PS = {yt: 'YouTube', ig: 'Instagram', tt: 'TikTok'};
+const STI = {script: 'im Skript', render: 'wird gerendert', review: 'wartet auf Freigabe', planned: 'geplant', live: 'veröffentlicht'};
+const ST = {script: ['Skript', 'st-v'], render: ['Wird gerendert', 'st-i'], review: ['Wartet auf Freigabe', 'st-w'], planned: ['Geplant', 'st-a'], live: ['Veröffentlicht', 'st-o']};
+const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+const pad = n => String(n).padStart(2, '0');
+const fmtT = s => `${Math.floor(s / 60)}:${pad(Math.floor(s % 60))}`;
+const dObj = iso => { const [d, t = '00:00'] = iso.split('T'); const [y, m, dd] = d.split('-').map(Number); const [h, mi] = t.split(':').map(Number); return new Date(y, m - 1, dd, h, mi); };
+const fmtD = iso => { const d = dObj(iso); return `${WD[d.getDay()]}, ${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`; };
+const fmtDT = iso => `${fmtD(iso)} · ${iso.slice(11, 16)}`;
+const chips = pl => pl.map(p => `<span class="pl ${p}">${PS[p]}</span>`).join('');
+
+/* ---------- Beispieldaten ---------- */
+const VIDEOS = [
+  {id: 'v1', t: '3 Tipps für Squad-Gefechte', tpl: 'Tipps & Tricks', st: 'review', ver: 2, dur: 20, pl: ['tt', 'ig', 'yt']},
+  {id: 'v2', t: 'Season 2 – was ist neu?', tpl: 'Teaser & Hype', st: 'render', prog: 64, pl: ['yt', 'ig', 'tt']},
+  {id: 'v3', t: 'Spieler-Highlights der Woche', tpl: 'Teaser & Hype', st: 'script', pl: ['tt', 'ig']},
+  {id: 'v4', t: 'Devlog #14 – Waffen-Feeling überarbeitet', tpl: 'Devlog', st: 'planned', at: '2027-01-02T13:00', pl: ['yt', 'ig', 'tt']},
+  {id: 'v5', t: 'Winter-Event Wintersturm: alle Challenges', tpl: 'Feature-Showcase', st: 'planned', at: '2027-01-05T17:30', pl: ['tt', 'ig']},
+  {id: 'v6', t: 'Patch 0.7.3 in 40 Sekunden', tpl: 'Patch Notes', st: 'live', at: '2026-11-28T18:00', pl: ['yt', 'ig', 'tt']},
+  {id: 'v7', t: 'Map-Editor Sneak Peek', tpl: 'Teaser & Hype', st: 'live', at: '2026-11-12T17:00', pl: ['yt', 'tt'], topic: 'erster Einblick in den Map-Editor'},
+  {id: 'v8', t: 'Devlog #13 – So entsteht eine Karte', tpl: 'Devlog', st: 'live', at: '2026-10-30T18:00', pl: ['yt', 'ig', 'tt']},
+];
+const META0 = {
+  v4: {yt: {t: 'Devlog #14: So fühlen sich die Waffen jetzt an | FRONTLINERS', d: 'Rückstoß, Sound, Treffer-Feedback: Wir zeigen, was wir am Waffen-Feeling geändert haben. #FRONTLINERS #Devlog #Shorts'}, ig: {t: 'Wir haben jede Waffe neu angefasst – Rückstoß, Sound, Treffer. Was meint ihr? #frontliners #devlog #gamedev #indiegame'}, tt: {t: 'So fühlen sich die Waffen jetzt an #frontliners #devlog #gamedev #indiegame'}},
+  v5: {ig: {t: 'Wintersturm ist da: alle Event-Challenges in 30 Sekunden. Welche schaffst du zuerst? #frontliners #winterevent #gaming #indiegame'}, tt: {t: 'Alle Wintersturm-Challenges in 30 Sekunden #frontliners #winterevent #gaming'}},
+  v6: {yt: {t: 'Patch 0.7.3 in 40 Sekunden | FRONTLINERS', d: 'Alle Neuerungen von Patch 0.7.3 kurz erklärt. #FRONTLINERS #PatchNotes #Shorts'}, ig: {t: 'Patch 0.7.3 – alles Neue in 40 Sekunden. #frontliners #patchnotes #indiegame'}, tt: {t: 'Patch 0.7.3 in 40 Sekunden #frontliners #patchnotes #gaming'}},
+  v7: {yt: {t: 'Map-Editor Sneak Peek | FRONTLINERS', d: 'Ein erster Blick auf den Map-Editor. #FRONTLINERS #MapEditor #Shorts'}, tt: {t: 'Erster Blick auf den Map-Editor #frontliners #mapeditor #gamedev'}},
+  v8: {yt: {t: 'Devlog #13: So entsteht eine Karte | FRONTLINERS', d: 'Von der Skizze bis zum fertigen Level. #FRONTLINERS #Devlog #Shorts'}, ig: {t: 'Von der Skizze zum Level: so entsteht eine Karte. #frontliners #devlog #leveldesign'}, tt: {t: 'So entsteht eine Karte in FRONTLINERS #frontliners #devlog #leveldesign'}},
+};
+const TPL = [
+  {id: 'feature', n: 'Feature-Showcase', d: 'Neue Funktion in Aktion zeigen'},
+  {id: 'devlog', n: 'Devlog', d: 'Hinter die Kulissen, persönlich'},
+  {id: 'patch', n: 'Patch Notes', d: 'Was ist neu – kurz und knackig'},
+  {id: 'teaser', n: 'Teaser & Hype', d: 'Schnell, laut, Lust auf mehr'},
+  {id: 'tipps', n: 'Tipps & Tricks', d: 'Spielern direkt helfen'},
+];
+const CLIPS = [
+  {id: 'c1', f: 'editor_overview.mp4', k: 'editor', d: '2:14', tags: ['Map-Editor', 'Übersicht'], use: 'Editor öffnen · 3–6 s'},
+  {id: 'c2', f: 'editor_build_01.mp4', k: 'build', d: '3:40', tags: ['Map-Editor', 'Bauen', 'Nah'], use: 'Gebäude ziehen · 6–10 s'},
+  {id: 'c3', f: 'editor_spawn.mp4', k: 'spawn', d: '1:05', tags: ['Map-Editor', 'Spawnpunkte'], use: 'Deckung & Spawns · 10–13 s'},
+  {id: 'c4', f: 'match_test_dusk.mp4', k: 'combat', d: '4:12', tags: ['Gefecht', 'Abendlicht'], use: 'Sofort testen · 13–17 s'},
+  {id: 'c5', f: 'flyover_city.mp4', k: 'flyover', d: '0:48', tags: ['Luftaufnahme', 'Stadt'], use: 'Hook & Ergebnis · 0–3 s, 17–20 s'},
+  {id: 'c6', f: 'lobby_friends.mp4', k: 'lobby', d: '0:35', tags: ['Menü', 'Lobby', 'Teilen'], use: 'Teilen · 20–25 s'},
+  {id: 'c7', f: 'winter_storm_match.mp4', k: 'winter', d: '5:02', tags: ['Gefecht', 'Winter'], use: ''},
+  {id: 'c8', f: 'endcard_logo.mov', k: 'logo', d: '0:04', tags: ['Logo', 'Abspann'], use: 'Abspann · 25–30 s'},
+];
+const VAR = [[
+  {n: 'Direkt ins Bauen', a: 'Zeigt sofort, was man mit dem Editor macht', h: 'Du willst deine eigene Front bauen?', s: 'Du willst deine eigene Front bauen? Mit dem neuen Map-Editor in FRONTLINERS geht das in wenigen Minuten. Zieh Gebäude, Deckung und Spawnpunkte einfach auf die Karte. Ein Klick – und du testest sie sofort im Match. Gefällt sie dir, teilst du sie mit deinen Freunden. FRONTLINERS: jetzt auf Steam auf die Wunschliste.', b: [['Hook', 3], ['Editor', 3], ['Bauen', 7], ['Testen', 4], ['Teilen', 7], ['Aufruf', 6]], p: ['Luftaufnahme über eine fertige Karte', 'Editor öffnet sich, Gebäude wird gezogen', 'Spawnpunkte und Deckung setzen', 'Test-Match bei Abendlicht', 'Lobby: Karte mit Freunden teilen', 'Abspann mit Wunschlisten-Aufruf']},
+  {n: 'Vorher – nachher', a: 'Leere Fläche wird in Sekunden zur Front', h: 'Diese Karte gab es vor zehn Minuten noch nicht.', s: 'Diese Karte gab es vor zehn Minuten noch nicht. Leere Fläche, ein paar Klicks im neuen Map-Editor – und schon stehen Häuser, Gräben und Deckung. Spawnpunkte setzen, Match starten, fertig. Das ist der Map-Editor in FRONTLINERS. Jetzt auf Steam auf die Wunschliste.', b: [['Hook', 3], ['Leer', 4], ['Zeitraffer', 8], ['Match', 6], ['Name', 4], ['Aufruf', 5]], p: ['Fertige Karte von oben', 'Leere Fläche im Editor', 'Zeitraffer: Karte entsteht', 'Match auf der neuen Karte', 'Editor-Logo', 'Abspann']},
+  {n: 'Aus dem Studio', a: 'Persönlicher Devlog-Ton', h: 'Ein halbes Jahr haben wir an diesem Werkzeug gebaut.', s: 'Ein halbes Jahr haben wir an diesem Werkzeug gebaut. Euer meistgewünschtes Feature: der Map-Editor. Ihr baut die Karte, wir liefern die Bausteine – Gebäude, Deckung, Spawnpunkte. Testet sie direkt im Match und teilt sie mit der Community. Schreibt uns, welche Karte ihr zuerst baut!', b: [['Hook', 4], ['Warum', 5], ['Bausteine', 8], ['Testen', 6], ['Frage', 7]], p: ['Blick über die Schulter auf den Editor', 'Community-Wünsche als Einblendung', 'Bausteine im Editor', 'Test-Match', 'Frage an die Community']},
+], [
+  {n: 'Die 60-Sekunden-Challenge', a: 'Spielerisch, mit Zeitdruck', h: 'Schaffst du eine Karte in 60 Sekunden?', s: 'Schaffst du eine Karte in 60 Sekunden? Wir haben es mit dem neuen Map-Editor probiert: Gelände wählen, Gebäude setzen, Spawnpunkte verteilen – Zeit stopp. Das Ergebnis siehst du hier im Match. Und deine Zeit? FRONTLINERS jetzt auf die Wunschliste.', b: [['Hook', 3], ['Start', 3], ['Bauen', 9], ['Match', 7], ['Aufruf', 8]], p: ['Stoppuhr-Einblendung über der Karte', 'Editor, Zeitraffer', 'Countdown läuft', 'Match auf der Karte', 'Abspann']},
+  {n: 'Drei Dinge', a: 'Klare Liste, gut für Suche', h: 'Drei Dinge, die der neue Map-Editor kann.', s: 'Drei Dinge, die der neue Map-Editor kann. Eins: Gebäude und Deckung per Ziehen platzieren. Zwei: Mit einem Klick testen, mitten im Match. Drei: Deine Karte mit Freunden teilen. FRONTLINERS – jetzt auf die Wunschliste.', b: [['Hook', 3], ['Eins', 7], ['Zwei', 7], ['Drei', 7], ['Aufruf', 6]], p: ['Titelkarte mit Zahl', 'Gebäude ziehen', 'Test-Match', 'Lobby, Teilen', 'Abspann']},
+  {n: 'Community-Aufruf', a: 'Macht Lust aufs Mitmachen', h: 'Wir suchen die beste Community-Karte.', s: 'Wir suchen die beste Community-Karte. Mit dem neuen Map-Editor baust du deine eigene Front – Gebäude, Gräben, Spawnpunkte. Teste sie im Match, teile sie mit uns, und vielleicht spielen wir sie im nächsten Stream. FRONTLINERS jetzt auf die Wunschliste.', b: [['Hook', 3], ['Editor', 8], ['Testen', 6], ['Teilen', 7], ['Aufruf', 6]], p: ['Pokal-Einblendung', 'Editor-Montage', 'Match', 'Lobby', 'Abspann']},
+]];
+const BCOL = ['#ffab3d', '#ff9a2e', '#ff8a24', '#f0782a', '#e66a30', '#d95e36'];
+/* Automatischer Schnitt (vereinfacht): Sprechertext in kurze Stücke teilen, pro Stück eine passende Szene wählen */
+const SCN = [['logo', /wunschliste|steam|folge frontliners/i], ['build', /gebäude|häuser|baut?\b|bauen|zieh|klick|zeitraffer|fläche|stoppuhr/i], ['spawn', /spawn|deckung|gräben/i], ['lobby', /teil|freund|community|kommentar|schreibt/i], ['combat', /match|test|gefecht|stream/i], ['editor', /editor|werkzeug|feature|bausteine/i], ['flyover', /karte|map\b|front\b|schlachtfeld|ergebnis/i]];
+const SLBL = {flyover: 'Luftaufnahme', editor: 'Editor', build: 'Bauen', spawn: 'Spawns & Deckung', combat: 'Gefecht', lobby: 'Lobby & Teilen', winter: 'Winter', logo: 'Abspann'};
+const ZAMP = {wenig: .05, mittel: .13, viel: .22};
+const ALTSC = {build: 'editor', editor: 'build', spawn: 'combat', combat: 'flyover', flyover: 'editor', lobby: 'flyover', winter: 'combat'};
+function chunks(text, maxW) {
+  const out = [], sent = text.replace(/\s+/g, ' ').trim().split(/(?<=[.!?])\s+/).flatMap(x => x.split(/\s+–\s+/)).filter(Boolean);
+  const cut = ws => {
+    if (ws.length <= maxW || /wunschliste|steam/i.test(ws.join(' '))) { out.push(ws.join(' ')); return; }
+    const mid = ws.length / 2; let at = -1;
+    ws.forEach((x, i) => { const b = i + 1; if (/,$/.test(x) && b >= 3 && ws.length - b >= 3 && (at < 0 || Math.abs(b - mid) < Math.abs(at - mid))) at = b; });
+    if (at < 0) at = Math.round(mid);
+    cut(ws.slice(0, at)); cut(ws.slice(at));
+  };
+  sent.forEach(x => cut(x.split(' ')));
+  return out;
+}
+function autoEdl(text, w) {
+  const maxW = Math.max(3, Math.round(10 - w.pace * .065)), amp = ZAMP[w.zoom] ?? .13, cs = chunks(text, maxW), segs = [];
+  let t = 0, prev = '', zoomed = false;
+  const add = (k, d, sp, txt, l) => { const s = +t.toFixed(2); t += d; segs.push({s, e: +t.toFixed(2), vs: s, ve: +(s + sp).toFixed(2), k, z: k === 'logo' ? [1, 1] : segs.length % 2 ? [1 + amp, 1] : [1, 1 + amp], l, t: txt}); prev = k; };
+  if (w.intro) add('logo', .5, .5, '', 'Logo');
+  cs.forEach((c, i) => {
+    const sp = Math.max(1.3, c.split(' ').length * .46 + .3);
+    let k = i === 0 ? 'flyover' : (SCN.find(([, re]) => re.test(c)) || [])[0];
+    if (k === 'logo' && i < cs.length - 1) k = '';
+    let zoom = false;
+    if (i && k && k === prev) k = ALTSC[prev] || 'flyover';          /* gleiche Art Szene: anderer, passender Clip */
+    else if (i && !k) { if (!zoomed) { k = prev; zoom = true; } else k = ALTSC[prev] || 'flyover'; } /* kein Stichwort: einmal ranzoomen, dann wechseln */
+    zoomed = zoom;
+    add(k, k === 'logo' ? sp + 1.2 : sp, sp, c, (i === 0 ? 'Hook · ' : '') + (zoom ? 'Zoom' : SLBL[k]));
+  });
+  if (w.endcard && prev !== 'logo') add('logo', 2, 2, '', 'Abspann');
+  return segs;
+}
+const curText = () => { const w = S.w; return w.vsel < 0 ? '' : w.texts[w.set + '-' + w.vsel] ?? VAR[w.set][w.vsel].s; };
+/* Video, das auf Freigabe wartet (Übersicht) */
+const EDL2 = [
+  {s: 0, e: 2.6, k: 'combat', z: [1.0, 1.16], t: 'Drei Tipps für Squad-Gefechte.'},
+  {s: 2.6, e: 7.4, k: 'winter', z: [1.08, 1.0], t: 'Erstens: Bleibt als Squad zusammen – allein seid ihr leichte Beute.'},
+  {s: 7.4, e: 12.2, k: 'spawn', z: [1.0, 1.12], t: 'Zweitens: Haltet die Mitte, dort entscheidet sich das Match.'},
+  {s: 12.2, e: 16.8, k: 'combat', z: [1.14, 1.0], t: 'Drittens: Nutzt Rauch, bevor ihr über offene Flächen lauft.'},
+  {s: 16.8, e: 20, k: 'logo', z: [1, 1], vs: 16.8, ve: 18.6, t: 'Mehr Tipps? Folge FRONTLINERS!'},
+];
+const MAIN_KW = 'Map-Editor';
+const ALT = {
+  yt: [
+    {t: 'Bau deine eigene Front: Der neue Map-Editor in FRONTLINERS', d: 'Mit dem neuen Map-Editor baust du in FRONTLINERS deine eigene Karte: Gebäude, Deckung und Spawnpunkte platzieren, sofort im Match testen und mit Freunden teilen.\n\nJetzt auf die Steam-Wunschliste.\n\n#FRONTLINERS #MapEditor #Shorts', g: 'FRONTLINERS, Map-Editor, Indie-Shooter, eigene Karten, Multiplayer, Gamedev'},
+    {t: 'Map-Editor in FRONTLINERS – eigene Karte in 5 Minuten', d: 'Leere Fläche, ein paar Klicks, fertige Front: So schnell baust du im neuen Map-Editor deine eigene Karte.\n\n#FRONTLINERS #MapEditor #Shorts', g: 'FRONTLINERS, Map-Editor, Level-Editor, Indie-Game, Shooter'},
+    {t: 'So baust du eigene Maps in FRONTLINERS (neuer Map-Editor)', d: 'Gebäude ziehen, Spawnpunkte setzen, testen, teilen – der neue Map-Editor in 30 Sekunden.\n\n#FRONTLINERS #MapEditor #Shorts', g: 'FRONTLINERS, Map-Editor, Tutorial, eigene Maps, Gamedev'},
+  ],
+  ig: [
+    {t: 'Deine Karte. Deine Regeln. Der neue Map-Editor ist da.\n\nBau deine eigene Front und teste sie sofort im Match – welche Karte baust du zuerst?\n\n#frontliners #mapeditor #indiegame #gamedev #shooter'},
+    {t: 'Vor zehn Minuten war hier noch nichts. Jetzt steht eine komplette Front – gebaut im neuen Map-Editor. Was baust du?\n\n#frontliners #mapeditor #gaming #indiegame'},
+    {t: 'Ein halbes Jahr Arbeit, endlich da: der Map-Editor. Bauen, testen, teilen – direkt in FRONTLINERS.\n\n#frontliners #mapeditor #gamedev #indiedev #leveldesign'},
+  ],
+  tt: [
+    {t: 'Eigene Map in 5 Minuten? Mit dem neuen Map-Editor in FRONTLINERS geht das. #frontliners #mapeditor #gaming #indiegame'},
+    {t: 'Diese Karte gab es vor 10 Minuten noch nicht #mapeditor #frontliners #gamedev #indiegame'},
+    {t: 'Bau deine eigene Front – der Map-Editor ist da #frontliners #mapeditor #fyp #gaming'},
+  ],
+};
+const THUMBS = [[{k: 'build', t: 'Bau deine\nFront'}, {k: 'flyover', t: 'Deine Map.\nDeine Regeln.'}, {k: 'editor', t: 'Neu:\nMap-Editor'}], [{k: 'combat', t: 'In 5 Minuten\ngebaut'}, {k: 'spawn', t: 'Eigene\nSchlachtfelder'}, {k: 'lobby', t: 'Teile deine\nKarte'}]];
+const SAMPLE_MD = `# Devlog #15 – Der neue Map-Editor
+
+## Hook
+Ein halbes Jahr Arbeit – heute zeigen wir euch endlich den Map-Editor.
+
+## Was er kann
+[Szene: Map-Editor]
+Gebäude, Gräben und Spawnpunkte zieht ihr einfach auf die Karte.
+Mit einem Klick testet ihr sie direkt im Match.
+
+## Aufruf
+Welche Karte baut ihr zuerst? Schreibt es in die Kommentare!`;
+
+/* ---------- Zustand ---------- */
+const W0 = () => ({gen: false, capBig: false, rtoken: 0, title: '', step: 1, topic: 'Den neuen Map-Editor zeigen', game: 'FRONTLINERS', goal: 'Wunschliste', tpl: 'feature', len: 30, pl: {yt: true, ig: true, tt: true}, dup: null, dupOk: false, note: '', busy: '', set: 0, vsel: -1, edit: -1, texts: {}, clips: ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c8'], added: [], voice: 'clone', music: 'Pulse Drive (lizenzfrei)', duck: true, wave: false, style: 'std', styles: ['std', 'calm', 'hype'], refs: [], pace: 62, subs: 'word', pos: 'low', zoom: 'mittel', intro: false, endcard: true, look: 'Kräftig', keep: true, rendered: false, rstep: 0, vers: [], cur: 0, fb: '', fbAt: null, fbTags: [], tset: 0, thumb: 0, ptab: 'yt', meta: null, alt: {yt: 0, ig: 0, tt: 0}, ttPriv: '', ttCom: false, ttDuet: false, ttStitch: false, ttBrand: false, ttFirst: true, ai: true, when: 'plan', date: '2027-01-08', time: '13:00', done: false});
+const S0 = () => ({view: 'studio', videos: JSON.parse(JSON.stringify(VIDEOS)), meta: JSON.parse(JSON.stringify(META0)), w: W0(), q: {file: null, busy: '', step: 0, voice: 'clone', done: false}, set: {ai: 'api', limit: 40, conn: {yt: true, ig: true, tt: true, el: true}, worker: 'pc'}, calc: {n: 30, model: 'opus', regen: 1, fb: 1, voice: 'creator', worker: 'pc'}, checks: {}, chk: ''});
+let S = S0();
+const STYLES = {std: 'PLANIGAMES Standard', calm: 'Devlog ruhig', hype: 'Hype schnell'};
+
+/* ---------- Szenen (gezeichnete Gameplay-Bilder, 16:9; im Hochformat mittig beschnitten) ---------- */
+let NID = 0;
+function scene(k, tall) {
+  const u = 'g' + (++NID);
+  const par = tall ? 'xMidYMid slice' : 'xMidYMid meet';
+  const svg = b => `<svg viewBox="0 0 160 90" preserveAspectRatio="${par}" aria-hidden="true">${b}</svg>`;
+  const grid = (st, c) => { let g = ''; for (let x = 0; x <= 160; x += st) g += `M${x} 0V90`; for (let y = 0; y <= 90; y += st) g += `M0 ${y}H160`; return `<path d="${g}" stroke="${c}" stroke-width=".35"/>`; };
+  const house = (x, y, w, h, c = '#c9cdd6') => `<rect x="${x + 1.2}" y="${y + 1.4}" width="${w}" height="${h}" fill="#000" opacity=".35"/><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/><rect x="${x}" y="${y}" width="${w}" height="${h * .28}" fill="#fff" opacity=".22"/>`;
+  const soldier = (x, y, s = 1, c = '#111') => `<g transform="translate(${x} ${y}) scale(${s})" fill="${c}"><circle cx="0" cy="-15" r="2.6"/><path d="M-3-12h6l1.2 8h-2.6l-.4 9h-2.4l-.4-9h-2.6z"/><path d="M1-10l9-2" stroke="${c}" stroke-width="1.4"/></g>`;
+  if (k === 'editor' || k === 'build' || k === 'spawn') {
+    let b = `<rect width="160" height="90" fill="#141a23"/>` + grid(k === 'build' ? 12 : 8, '#222b38')
+      + `<rect x="34" y="14" width="92" height="66" rx="2" fill="#1d3a2b"/><rect x="34" y="44" width="92" height="7" fill="#3a3f48"/><rect x="76" y="14" width="6" height="66" fill="#3a3f48"/>`;
+    if (k === 'editor') b += house(44, 20, 14, 11) + house(62, 22, 10, 9) + house(88, 19, 16, 12, '#b9bfca') + house(46, 56, 12, 10) + house(90, 57, 13, 11, '#d5d9e0')
+      + `<rect x="64" y="56" width="11" height="10" fill="none" stroke="#ff7d1a" stroke-width=".9" stroke-dasharray="2 1.4"/><path d="M73 64v8l2.1-1.9 1.6 3.3 1.3-.7-1.6-3.2 2.9-.3z" fill="#fff"/>`;
+    if (k === 'build') b += house(44, 18, 18, 14) + house(92, 20, 18, 13, '#b9bfca')
+      + `<rect x="62" y="54" width="20" height="16" fill="#ff7d1a" opacity=".35"/><rect x="62" y="54" width="20" height="16" fill="none" stroke="#ffab3d" stroke-width="1"/><path d="M62 54V14M82 54V14M30 54h100" stroke="#ffab3d" stroke-width=".5" stroke-dasharray="1.5 1.5" opacity=".8"/><path d="M80 66v9l2.3-2.1 1.8 3.6 1.4-.8-1.8-3.5 3.2-.3z" fill="#fff"/>`;
+    if (k === 'spawn') b += house(48, 20, 12, 10) + house(96, 21, 12, 9)
+      + `<rect x="56" y="58" width="16" height="4" rx="2" fill="#a08a62"/><rect x="88" y="34" width="14" height="4" rx="2" fill="#a08a62"/><rect x="66" y="30" width="4" height="12" rx="2" fill="#a08a62"/>`
+      + `<circle cx="58" cy="70" r="5" fill="none" stroke="#6ea8ff" stroke-width="1.2"/><circle cx="58" cy="70" r="2" fill="#6ea8ff"/><circle cx="104" cy="24" r="5" fill="none" stroke="#ff6b6b" stroke-width="1.2"/><circle cx="104" cy="24" r="2" fill="#ff6b6b"/>`
+      + `<text x="58" y="81.5" font-size="4.6" fill="#6ea8ff" text-anchor="middle" font-family="Arial" font-weight="700">TEAM A</text><text x="104" y="13" font-size="4.6" fill="#ff6b6b" text-anchor="middle" font-family="Arial" font-weight="700">TEAM B</text>`;
+    b += `<rect width="160" height="6" fill="#0c0f15"/><rect x="0" y="6" width="13" height="84" fill="#0e1218"/>` + [12, 20, 28, 36].map(y => `<rect x="3.5" y="${y}" width="6" height="5" rx="1" fill="#273142"/>`).join('') + `<rect x="3.5" y="12" width="6" height="5" rx="1" fill="#ff7d1a"/>`;
+    return svg(b);
+  }
+  if (k === 'combat') return svg(`<defs><linearGradient id="${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b2347"/><stop offset=".75" stop-color="#f08a52"/></linearGradient></defs>
+    <rect width="160" height="90" fill="url(#${u})"/><circle cx="104" cy="46" r="10" fill="#ffd08a" opacity=".85"/>
+    <path d="M0 58V44h10v-8h8v12h9V38h12v20h8V42h10v16h12V34h9v24h11V46h9v12h10V40h9v18h12V48h10v10z" fill="#2c1d33" opacity=".9"/>
+    <rect y="58" width="160" height="32" fill="#1b1418"/><path d="M0 64c30-3 60 2 90-1s50 2 70 0v26H0z" fill="#241a1f"/>
+    <circle cx="96" cy="52" r="9" fill="#fff" opacity=".07"/><circle cx="108" cy="49" r="6" fill="#fff" opacity=".06"/>
+    ${soldier(74, 72, 1.25)}${soldier(62, 74, 1.1, '#1a1015')}
+    <path d="M87 57 152 46" stroke="#ffd27a" stroke-width=".8"/><path d="M86 58.5 150 52" stroke="#ffd27a" stroke-width=".5" opacity=".7"/><circle cx="86.5" cy="57.5" r="2" fill="#fff3c4"/>`);
+  if (k === 'winter') return svg(`<defs><linearGradient id="${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fb4c8"/><stop offset="1" stop-color="#e3ebf2"/></linearGradient></defs>
+    <rect width="160" height="90" fill="url(#${u})"/><path d="M0 52 22 40l18 8 20-12 22 10 18-9 24 12 18-7 18 8v40H0z" fill="#c4d2de"/>
+    <rect y="60" width="160" height="30" fill="#eef3f8"/><path d="M0 66c40-4 80 3 120-2 16-2 28 0 40 1v25H0z" fill="#dfe8f0"/>
+    ${[[20, 60, 1], [40, 62, .8], [118, 60, 1.1], [140, 63, .8]].map(([x, y, s]) => `<path d="M${x} ${y - 22 * s}l${8 * s} ${14 * s}h-${4 * s}l${6 * s} ${9 * s}h-${20 * s}l${6 * s}-${9 * s}h-${4 * s}z" fill="#2f4a3f"/>`).join('')}
+    ${soldier(80, 74, 1.25, '#1d2630')}<path d="M92 58 154 50" stroke="#ffd27a" stroke-width=".7"/>
+    ${Array.from({length: 26}, (_, i) => `<circle cx="${(i * 37) % 160}" cy="${(i * 23) % 60}" r="${.5 + (i % 3) * .3}" fill="#fff"/>`).join('')}`);
+  if (k === 'flyover') return svg(`<defs><linearGradient id="${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fa9cf"/><stop offset="1" stop-color="#dbe7f0"/></linearGradient></defs>
+    <rect width="160" height="90" fill="url(#${u})"/><path d="M0 40 30 30l24 6 26-10 28 9 24-7 28 8v54H0z" fill="#8aa2b3"/><path d="M0 48 26 42l30 5 28-6 30 6 26-4 20 3v44H0z" fill="#6b8597"/>
+    <path d="M0 56h160v34H0z" fill="#4f5f4e"/><path d="M0 70 160 62v6L0 76z" fill="#5c6067"/><path d="M78 56l-6 34h7l4-34z" fill="#5c6067"/>
+    ${[[30, 58, 14, 9], [50, 60, 10, 12], [92, 57, 16, 10], [114, 61, 12, 8], [60, 76, 14, 9], [96, 75, 12, 11], [124, 74, 16, 9]].map(([x, y, w, h]) => `<path d="M${x} ${y}h${w}l4-3h-${w}z" fill="#e7e9ee"/><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#b4bac4"/><path d="M${x + w} ${y}l4-3v${h}l-4 3z" fill="#8b929e"/><path d="M${x} ${y + h}h${w + 4}l6 3h-${w}z" fill="#000" opacity=".22"/>`).join('')}
+    <path d="M80 44v12" stroke="#2a2a2a" stroke-width=".8"/><path d="M80 44h8l-2 2.5 2 2.5h-8z" fill="#ff7d1a"/>`);
+  if (k === 'lobby') return svg(`<defs><radialGradient id="${u}" cx=".5" cy=".3" r=".8"><stop offset="0" stop-color="#3a2416"/><stop offset="1" stop-color="#0c0c10"/></radialGradient></defs>
+    <rect width="160" height="90" fill="url(#${u})"/><rect x="46" y="12" width="68" height="66" rx="4" fill="#15151b" stroke="#2c2c36" stroke-width=".6"/>
+    <text x="80" y="22" font-size="5" fill="#fff" text-anchor="middle" font-family="Arial" font-weight="700">LOBBY · DEINE FRONT</text>
+    <rect x="52" y="26" width="56" height="20" rx="2" fill="#1d3a2b"/><rect x="52" y="35" width="56" height="3" fill="#3a3f48"/><rect x="58" y="29" width="8" height="5" fill="#c9cdd6"/><rect x="92" y="39" width="9" height="5" fill="#c9cdd6"/>
+    ${[0, 1, 2, 3].map(i => `<circle cx="${58 + i * 14.5}" cy="54" r="4.2" fill="${['#ffab3d', '#6ea8ff', '#3ddc97', '#b197fc'][i]}"/><rect x="${53.5 + i * 14.5}" y="60" width="9" height="1.8" rx=".9" fill="#3a3a46"/>`).join('')}
+    <rect x="58" y="66" width="44" height="8" rx="2" fill="#ff7d1a"/><text x="80" y="71.6" font-size="4.4" fill="#1d0e00" text-anchor="middle" font-family="Arial" font-weight="800">KARTE TEILEN</text>`);
+  return svg(`<defs><radialGradient id="${u}" cx=".5" cy=".45" r=".7"><stop offset="0" stop-color="#4a2410"/><stop offset="1" stop-color="#0a0a0c"/></radialGradient></defs>
+    <rect width="160" height="90" fill="url(#${u})"/><circle cx="80" cy="30" r="7" fill="none" stroke="#fff" stroke-width="2.4"/>
+    <text x="80" y="52" font-size="11" fill="#fff" text-anchor="middle" font-family="Arial" font-weight="900" font-style="italic" letter-spacing=".5">FRONTLINERS</text>
+    <rect x="58" y="58" width="44" height="9" rx="4.5" fill="#ff7d1a"/><text x="80" y="64" font-size="4.2" fill="#1d0e00" text-anchor="middle" font-family="Arial" font-weight="800">JETZT WUNSCHLISTEN</text>`);
+}
+
+/* ---------- Video-Vorschau: Szenen, Zoom, Untertitel Wort für Wort ---------- */
+/* Wort-Zeiten kommen aus der Stimme (vs–ve), Schnitte (s–e) können sich davon unabhängig verschieben */
+function timing(edl) {
+  const ph = [];
+  edl.forEach(sg => {
+    const ws = (sg.t || '').split(/\s+/).filter(x => x && x !== '–'); if (!ws.length) return;
+    const a0 = (sg.vs ?? sg.s) + .15, a1 = (sg.ve ?? sg.e) - .25, wt = ws.map(x => x.length + 2 + (/[.,:!?]$/.test(x) ? 3 : 0)), sum = wt.reduce((x, y) => x + y, 0);
+    let t = a0; const words = ws.map((x, i) => { const d = (a1 - a0) * wt[i] / sum, o = {w: x, a: t, b: t + d}; t += d; return o; });
+    for (let i = 0; i < words.length; i += 3) ph.push(words.slice(i, i + 3));
+  });
+  return ph;
+}
+const players = {};
+function player(id, edl, opt = {}) {
+  const el = $('#' + id); if (!el) return;
+  const segs = edl, ph = timing(edl), dur = segs[segs.length - 1].e;
+  const sc = $('.sc', el.parentElement), cap = $('.cap', el.parentElement), tm = $('.tm', el), rg = $('.rg', el), bt = $('.pp', el);
+  rg.max = dur; rg.step = .05;
+  const P = {t: Math.min(opt.t || 0, dur - .01), on: false, cur: -1, last: 0, dur};
+  players[id] = P;
+  const draw = () => {
+    let k = segs.findIndex(sg => P.t >= sg.s && P.t < sg.e); if (k < 0) k = segs.length - 1;
+    const sg = segs[k];
+    if (k !== P.cur) { sc.innerHTML = scene(sg.k, true); P.cur = k; $$('.tl span').forEach((x, i) => x.classList.toggle('cur', i === k)); }
+    const pr = Math.min(1, Math.max(0, (P.t - sg.s) / (sg.e - sg.s)));
+    const sv = sc.firstElementChild; if (sv) sv.style.transform = `scale(${(sg.z[0] + (sg.z[1] - sg.z[0]) * pr).toFixed(3)})`;
+    let phr = null;
+    if (sg.k !== 'logo' && opt.subs !== 'off') for (let i = ph.length - 1; i >= 0; i--) { const p = ph[i]; if (P.t >= p[0].a - .05) { if (P.t < p[p.length - 1].b + .35) phr = p; break; } }
+    cap.style.opacity = phr ? 1 : 0;
+    if (phr) cap.innerHTML = phr.map(x => (opt.subs === 'line' || !(P.t >= x.a && P.t < x.b)) ? esc(x.w) : `<em>${esc(x.w)}</em>`).join(' ');
+    tm.textContent = `${fmtT(P.t)} / ${fmtT(dur)}`; rg.value = P.t;
+  };
+  const loop = ts => {
+    if (!el.isConnected) { P.on = false; return; }
+    if (!P.on) return;
+    if (P.last) P.t += Math.min(.1, (ts - P.last) / 1000);
+    P.last = ts;
+    if (P.t >= dur) { if (opt.loop) P.t = 0; else { P.t = dur - .01; stop(); } }
+    draw(); if (P.on) requestAnimationFrame(loop);
+  };
+  const icon = () => { bt.innerHTML = ic(P.on ? 'pause' : 'play'); bt.setAttribute('aria-label', P.on ? 'Pause' : 'Abspielen'); };
+  const play = () => { if (P.t >= dur - .05) P.t = 0; P.on = true; P.last = 0; icon(); requestAnimationFrame(loop); };
+  const stop = () => { P.on = false; icon(); };
+  P.play = play; P.stop = stop; P.seek = t => { P.t = Math.max(0, Math.min(dur - .01, t)); draw(); };
+  bt.onclick = () => (P.on ? stop() : play());
+  rg.oninput = () => { P.t = +rg.value; draw(); };
+  draw(); icon();
+  if (opt.auto && !RM) play();
+}
+const phoneHTML = (id, cls = '') => `<div class="phone"><div class="sc"></div><span class="bug"></span><div class="ui"><i></i><i></i><i></i></div><div class="cap ${cls}"></div></div>
+  <div class="pctl" id="${id}"><button class="pp" type="button"></button><input class="rg" type="range" min="0" value="0" aria-label="Zeitpunkt im Video"><span class="tm"></span></div>`;
+
+/* ---------- Themen-Gedächtnis (Doppelungen erkennen) ---------- */
+/* Im echten Tool vergleicht Claude die Bedeutung; der Dummy vergleicht Schlüsselwörter. Formate wie „Devlog“ zählen nicht als Thema. */
+const STOP = new Set('der die das den dem des ein eine einen einem einer und oder für von zum zur auf ist sind wir ihr neu neue neuen neuer neues zeigen zeig zeigt präsentieren vorstellen video short shorts frontliners heute endlich euch was wie alle allen devlog patch patchnotes notes tipps tricks update sekunden teil erster ersten einblick blick'.split(' '));
+const TOKRE = /[A-Za-zÄÖÜäöüß0-9][A-Za-zÄÖÜäöüß0-9-]{2,}/g;
+const toks = str => { const out = []; (String(str).match(TOKRE) || []).forEach(x => { const n = x.toLowerCase().replace(/-/g, ''); if (!STOP.has(n)) out.push([n, x]); if (x.includes('-')) x.split('-').forEach(q => { const qn = q.toLowerCase(); if (q.length >= 3 && !STOP.has(qn)) out.push([qn, q]); }); }); return out; };
+const terms = str => new Set(toks(str).map(t => t[0]));
+function similar(text) {
+  const q = toks(text);
+  return S.videos.map(v => {
+    const t = terms(v.t + ' ' + (v.topic || '')), ws = [...new Set(q.filter(([n]) => t.has(n)).map(([, x]) => x))];
+    return {v, n: ws.length, hit: ws.filter(x => !ws.some(o => o !== x && o.toLowerCase().includes(x.toLowerCase())))};
+  }).filter(x => x.n).sort((a, b) => b.n - a.n);
+}
+
+/* ---------- SEO-Prüfung je Plattform ---------- */
+const tagsOf = s => (s.match(/#[\wäöüÄÖÜß]+/g) || []).length;
+const norm = x => String(x).toLowerCase().replace(/-/g, '');
+function seo(p, m) {
+  const r = [], kw = norm(MAIN_KW);
+  if (p === 'yt') {
+    r.push([m.t.length > 0 && m.t.length <= 70, `Titel ${m.t.length} Zeichen – ideal bis 70 (höchstens 100)`]);
+    r.push([norm(m.t).indexOf(kw) > -1 && norm(m.t).indexOf(kw) < 40, 'Hauptbegriff „Map-Editor“ in den ersten 40 Zeichen']);
+    r.push([/frontliners/i.test(m.t), 'Spielname im Titel']);
+    r.push([/#shorts/i.test(m.d), '#Shorts in der Beschreibung']);
+    r.push([(m.g || '').split(',').filter(x => x.trim()).length >= 3, 'Mindestens 3 Tags']);
+  } else {
+    const first = m.t.split('\n')[0], n = tagsOf(m.t);
+    if (p === 'ig') r.push([first.length <= 125, 'Erste Zeile bis 125 Zeichen (sichtbar ohne „mehr“)']);
+    r.push([norm(m.t.slice(0, 60)).includes(kw), 'Hauptbegriff gleich am Anfang']);
+    r.push([n >= 3 && n <= 5, `${n} Hashtags – empfohlen 3 bis 5`]);
+    if (p === 'ig') r.push([/\?/.test(m.t), 'Frage an die Zuschauer (mehr Kommentare)']);
+    r.push([m.t.length <= 2200, `${m.t.length} von 2.200 Zeichen`]);
+  }
+  return r;
+}
+
+/* ---------- Ansichten ---------- */
+const scnOf = v => ({'Devlog': 'editor', 'Patch Notes': 'spawn', 'Tipps & Tricks': 'combat', 'Teaser & Hype': 'flyover', 'Feature-Showcase': 'build'})[v.tpl] || 'flyover';
+const staticPhone = (v, mw = '') => `<div class="phone" ${mw ? `style="max-width:${mw}"` : ''}><div class="sc">${scene(scnOf(v), true)}</div><span class="bug"></span><div class="ui"><i></i><i></i><i></i></div><div class="cap mid" style="opacity:1">${esc(v.t)}</div></div>`;
+const paceTxt = () => { const w = S.w; if (w.vsel < 0) return 'Schnitt-Tempo'; const e = autoEdl(curText(), w); return `Schnitt-Tempo · ${e.length} Einstellungen, Ø ${(e[e.length - 1].e / e.length).toFixed(1).replace('.', ',')} s`; };
+const TABS = [['studio', 'Übersicht', 'home'], ['neu', 'Neues Video', 'plus'], ['schnell', 'Schnellmodus', 'upload'], ['plan', 'Upload-Plan', 'cal'], ['archiv', 'Archiv', 'archive'], ['einstellungen', 'Einstellungen', 'gear'], ['konzept', 'Konzept & Machbarkeit', 'book']];
+const V = {};
+
+V.studio = () => {
+  const by = st => S.videos.filter(v => v.st === st);
+  const revs = by('review'), rev = revs.find(v => v.id === 'v1') || revs[revs.length - 1], next = by('planned').sort((a, b) => a.at.localeCompare(b.at)).slice(0, 3);
+  const cols = [['script', 'Skript'], ['render', 'Rendern'], ['review', 'Freigabe'], ['planned', 'Geplant'], ['live', 'Veröffentlicht']];
+  const chipsS = pl => pl.map(p => `<span class="pl ${p}" title="${PL[p]}">${{yt: 'YT', ig: 'IG', tt: 'TT'}[p]}</span>`).join('');
+  const card = v => `<button class="vc" type="button" data-a="open" data-v="${v.id}"><b>${esc(v.t)}</b><span class="row">${chipsS(v.pl)}</span>${v.at ? `<span class="meta">${fmtD(v.at).slice(0, 2)} ${fmtD(v.at).slice(4, 10)} · ${v.at.slice(11, 16)}</span>` : ''}${v.st === 'render' ? `<span class="bar"><i style="width:${v.prog}%"></i></span><span class="meta">${v.prog} % gerendert</span>` : ''}${v.st === 'review' ? `<span class="meta">Version ${v.ver} · ${v.dur} s</span>` : ''}</button>`;
+  return `<div class="ov">
+    <section class="card"><div class="card-h"><h2>Pipeline</h2><span class="mut">${S.videos.length} Videos</span></div>
+      <div class="board">${cols.map(([st, l]) => `<div class="col"><div class="col-h"><span class="dot ${ST[st][1]}"></span>${l}<span class="n">${by(st).length}</span></div>${by(st).map(card).join('') || '<p class="empty">Nichts hier.</p>'}</div>`).join('')}</div>
+    </section>
+    <aside class="card rev">${rev ? `<div class="row"><span class="pill st-w"><i></i>Wartet auf deine Freigabe</span><span class="mut">Version ${rev.ver}</span></div>
+      <div style="margin-top:14px">${rev.id === 'v1' ? phoneHTML('pv-ov') : staticPhone(rev)}</div>
+      <h2>${esc(rev.t)}</h2><p class="mut">${esc(rev.tpl)} · ${rev.dur} s · ${rev.pl.map(p => PS[p]).join(', ')}</p>${revs.length > 1 ? `<p class="hint">${revs.length - 1} weitere ${revs.length > 2 ? 'warten' : 'wartet'} in der Spalte „Freigabe“</p>` : ''}
+      <div class="row"><button class="btn pri" type="button" data-a="approve" data-v="${rev.id}">${ic('check')}Freigeben &amp; planen</button><button class="btn" type="button" data-a="fbOv" data-v="${rev.id}">${ic('edit')}Feedback</button></div>`
+      : `<h2>Alles freigegeben</h2><p class="mut" style="margin-top:8px">Kein Video wartet gerade auf dich.</p>`}</aside>
+  </div>
+  <div class="ov2">
+    <section class="card"><div class="card-h"><h2>Nächste Veröffentlichungen</h2><a class="btn sm gh" href="#plan">Upload-Plan</a></div>
+      ${next.map(v => `<div class="li"><span class="tm">${fmtD(v.at).slice(4)}<br>${v.at.slice(11, 16)}</span><div><b>${esc(v.t)}</b><span class="row" style="margin-top:4px">${chips(v.pl)}</span></div></div>`).join('') || '<p class="empty">Nichts geplant.</p>'}
+    </section>
+    <div style="display:grid;gap:16px">
+      <a class="qs" href="#neu"><h3>${ic('spark')}Geführt: vom Thema zum Video</h3><p>Thema nennen, Skript wählen, Material dazu, Stil festlegen – die KI schneidet, du gibst frei.</p><ol><li>Thema &amp; Themen-Check</li><li>Drei Skript-Vorschläge</li><li>Video, Feedback, Freigabe, Termin</li></ol></a>
+      <a class="qs" href="#schnell"><h3>${ic('upload')}Schnellmodus: nur ein Skript</h3><p>Eine .md-Datei mit Sprechertext hochladen – das Studio entscheidet den Rest und legt dir ein fertiges Video zur Freigabe hin.</p></a>
+    </div>
+    <section class="card"><div class="card-h"><h2>Verbindungen</h2><a class="btn sm gh" href="#einstellungen">Einstellungen</a></div>
+      <div class="sys">
+        ${['yt', 'ig', 'tt'].map(p => `<div><span class="row"><span class="pl ${p}">${PS[p]}</span></span>${S.set.conn[p] ? (p === 'tt' ? '<span class="warn">Prüfung läuft – nur privat</span>' : '<span class="ok">verbunden</span>') : '<span class="mut">nicht verbunden</span>'}</div>`).join('')}
+        <div><span>KI · Claude API</span><span class="ok">bereit · 12,40 $ von ${S.set.limit} $</span></div>
+        <div><span>Stimme · ElevenLabs</span><span class="ok">Stimmklon aktiv</span></div>
+        <div><span>Render-Helfer</span><span class="ok">${S.set.worker === 'pc' ? 'Studio-PC online' : 'Mietserver online'}</span></div>
+      </div></section>
+  </div>`;
+};
+
+const STEPS = ['Thema', 'Skript', 'Material', 'Stil', 'Video', 'Veröffentlichen'];
+V.neu = () => {
+  const w = S.w;
+  const nav = `<div class="steps" role="list">${STEPS.map((n, i) => { const k = i + 1, can = !w.done && k <= maxStep(), dn = w.done || k < w.step; return `<button class="stp ${!w.done && k === w.step ? 'on' : dn ? 'done' : ''}" type="button" role="listitem" data-a="step" data-v="${k}" ${can ? '' : 'disabled'}><span>${dn ? '<svg class="ic" style="width:14px;height:14px" aria-hidden="true"><use href="#i-check"/></svg>' : k}</span>${n}</button>`; }).join('')}</div>`;
+  return nav + (w.done ? doneBox() : `<div class="wz"><section class="card">${[s1, s2, s3, s4, s5, s6][w.step - 1]()}</section><aside class="card">${sideInfo()}</aside></div>`);
+};
+const maxStep = () => { const w = S.w; if (w.rendered) return 6; if (w.rstep > 0 || w.step === 5) return 5; if (w.vsel > -1) return 4; if (w.gen) return 2; return 1; };
+function sideInfo() {
+  const w = S.w, t = TPL.find(x => x.id === w.tpl);
+  const row = (l, v) => `<div class="li"><div><span class="mut" style="font-size:13px">${l}</span><b>${v}</b></div></div>`;
+  return `<h3 style="margin-bottom:6px">Dein Video</h3>${row('Thema', esc(w.topic || '–'))}${row('Vorlage', t.n + ' · ' + w.len + ' s')}${row('Plattformen', Object.keys(w.pl).filter(p => w.pl[p]).map(p => PS[p]).join(', ') || '–')}${row('Skript', w.vsel > -1 ? esc(VAR[w.set][w.vsel].n) : 'noch nicht gewählt')}${row('Stimme', {clone: 'Stimmklon (ElevenLabs)', own: 'Eigene Aufnahme', none: 'Ohne Sprecher'}[w.voice])}${row('Stil', esc(STYLES[w.style] || w.style))}
+  <p class="hint" style="margin-top:14px">Alles lässt sich jederzeit ändern – ohne deine Freigabe geht nichts raus.</p>`;
+}
+function s1() {
+  const w = S.w;
+  return `<h2>Worum geht es?</h2><p class="mut" style="margin:6px 0 18px">Nenne das Thema – das Studio prüft, ob es das schon gab, und schreibt dir drei Skripte.</p>
+  <div class="grid2"><div class="fld"><label class="lbl" for="w-game">Spiel</label><select id="w-game" data-f="w.game"><option>FRONTLINERS</option><option>Studio allgemein</option></select></div>
+  <div class="fld"><label class="lbl" for="w-goal">Ziel</label><select id="w-goal" data-f="w.goal">${['Wunschliste', 'Update zeigen', 'Community', 'Hilfe für Spieler'].map(g => `<option ${w.goal === g ? 'selected' : ''}>${g}</option>`).join('')}</select></div></div>
+  <div class="fld"><label class="lbl" for="w-topic">Thema</label><input id="w-topic" type="text" data-f="w.topic" value="${esc(w.topic)}" placeholder="z. B. Den neuen Map-Editor zeigen">
+  <div class="sugg">${['Den neuen Map-Editor zeigen', 'Season 2 ankündigen', 'Tipps für Squad-Gefechte', 'Neue Waffen-Sounds'].map(s => `<button type="button" data-a="topic" data-v="${esc(s)}">${esc(s)}</button>`).join('')}</div></div>
+  <div class="fld"><span class="lbl">Videoart</span><div class="tpl">${TPL.map(t => `<button type="button" class="opt ${w.tpl === t.id ? 'on' : ''}" data-a="tpl" data-v="${t.id}"><b>${t.n}</b><span>${t.d}</span></button>`).join('')}</div></div>
+  <div class="grid2"><div class="fld"><span class="lbl">Länge</span><div class="seg">${[20, 30, 45, 60].map(n => `<button type="button" class="${w.len === n ? 'on' : ''}" data-a="len" data-v="${n}">${n} s</button>`).join('')}</div></div>
+  <div class="fld"><span class="lbl">Plattformen</span><div class="row">${Object.keys(PL).map(p => `<label class="chk" style="padding:4px 10px 4px 0"><input type="checkbox" data-f="w.pl.${p}" ${w.pl[p] ? 'checked' : ''}>${PL[p]}</label>`).join('')}</div></div></div>
+  ${w.dup && !w.dupOk ? `<div class="note w dup">${ic('alert')}<div><b>Ähnliches Thema gab es schon:</b> ${w.dup.map(x => `„${esc(x.v.t)}“ (${STI[x.v.st]}${x.v.at ? ' am ' + fmtD(x.v.at).slice(4) : ''})`).join(', ')} – gemeinsam: ${esc([...new Set(w.dup.flatMap(x => x.hit))].join(', '))}.
+    <div class="fld" style="margin:10px 0 0"><label class="lbl" for="w-note">Was ist diesmal anders? (optional – fließt ins Skript ein)</label><input id="w-note" type="text" data-f="w.note" value="${esc(w.note)}" placeholder="z. B. Jetzt veröffentlicht, mit Teilen-Funktion"></div>
+    <div class="row"><button class="btn pri sm" type="button" data-a="dupOk">Trotzdem machen – anderer Inhalt</button><button class="btn sm" type="button" data-a="dupNo">Doch nicht</button></div></div></div>` : ''}
+  <div class="wz-f"><span class="hint">${w.busy === 'script' ? `${ic('refresh', 'spin')} Claude prüft das Thema und schreibt drei Skripte …` : 'Themen-Check: Das Studio vergleicht mit allen bisherigen Videos.'}</span>
+  <button class="btn pri" type="button" data-a="toScripts" ${w.busy || !w.topic.trim() ? 'disabled' : ''}>${ic('spark')}Skript-Vorschläge holen</button></div>`;
+}
+function s2() {
+  const w = S.w, vs = VAR[w.set];
+  return `<div class="card-h"><div><h2>Drei Skript-Vorschläge</h2><p class="mut" style="margin-top:6px">Für: ${esc(w.topic)}${w.note ? ` · neuer Blickwinkel: ${esc(w.note)}` : ''}</p></div><button class="btn sm" type="button" data-a="regen" ${w.busy ? 'disabled' : ''}>${ic('refresh')}Alle neu vorschlagen</button></div>
+  ${w.busy === 'regen' ? `<div class="note a">${ic('spark')}<div>Claude schreibt drei neue Varianten …</div></div>` : `<div class="vars">${vs.map((v, i) => { const txt = w.texts[w.set + '-' + i] ?? v.s, est = autoEdl(txt, w); return `<article class="var ${w.vsel === i ? 'on' : ''}">
+    <div class="row" style="justify-content:space-between"><b>${String.fromCharCode(65 + i)} · ${esc(v.n)}</b><span class="mut" style="font-size:13px">≈ ${Math.round(est[est.length - 1].e)} s</span></div>
+    <span class="mut" style="font-size:13px">${esc(v.a)}</span>
+    <div class="beats" aria-hidden="true">${v.b.map(([, d], j) => `<span style="flex:${d};background:${BCOL[j % 6]}"></span>`).join('')}</div>
+    <p class="beatl">${v.b.map(([l]) => esc(l)).join(' → ')}</p>
+    <p class="hook">„${esc(v.h)}“</p>
+    ${w.edit === i ? `<label class="lbl" for="w-txt-${i}">Sprechertext</label><textarea id="w-txt-${i}" data-f="w.texts.${w.set}-${i}" rows="7">${esc(txt)}</textarea>` : `<p class="say">${esc(txt)}</p>`}
+    <ul>${v.p.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+    <div class="row" style="margin-top:auto"><button class="btn ${w.vsel === i ? '' : 'pri'} sm" type="button" data-a="pick" data-v="${i}">${w.vsel === i ? ic('check') + 'Gewählt' : 'Diesen nehmen'}</button><button class="btn gh sm" type="button" data-a="editTxt" data-v="${i}">${ic('edit')}${w.edit === i ? 'Fertig' : 'Text bearbeiten'}</button></div>
+  </article>`; }).join('')}</div>`}
+  <p class="hint" style="margin-top:12px">Im Dummy fest hinterlegt (Map-Editor). Echt schreibt Claude die Vorschläge aus Thema, Spiel-Infos, Vorlage und eurem Stil.</p>
+  <div class="wz-f"><button class="btn gh" type="button" data-a="step" data-v="1">Zurück</button><button class="btn pri" type="button" data-a="step" data-v="3" ${w.vsel < 0 ? 'disabled' : ''}>Weiter: Material</button></div>`;
+}
+function s3() {
+  const w = S.w;
+  const lib = [...CLIPS, ...w.added];
+  return `<h2>Material</h2><p class="mut" style="margin:6px 0 16px">Aufnahmen vom Studio-PC oder Server – Claude hat passende Szenen zum Skript vorgeschlagen.</p>
+  <div class="lib">${lib.map(c => `<button type="button" class="clip ${w.clips.includes(c.id) ? 'on' : ''}" data-a="clip" data-v="${c.id}"><span class="th">${scene(c.k, false)}</span><span class="ck">${w.clips.includes(c.id) ? ic('check') : ''}</span><span class="du">${c.d}</span><span class="cb"><span class="fn">${esc(c.f)}</span><span class="tags">${c.tags.map(t => `<span>${esc(t)}</span>`).join('')}</span>${c.use && w.clips.includes(c.id) ? `<span class="use">${esc(c.use)}</span>` : ''}</span></button>`).join('')}</div>
+  <label class="drop" style="margin-top:12px" data-drop="footage">${ic('upload')}<span><b>Neue Aufnahmen</b> hierher ziehen oder klicken – werden analysiert (Szenen, Inhalt)</span><input type="file" multiple accept="video/*" hidden data-file="footage"></label>
+  <h3 style="margin:22px 0 10px">Stimme</h3>
+  <div class="grid3">${[['clone', 'Mein Stimmklon', 'ElevenLabs spricht das Skript mit deiner Stimme'], ['own', 'Eigene Aufnahme', 'Selbst eingesprochen – Datei hochladen'], ['none', 'Ohne Sprecher', 'Nur Text-Einblendungen und Musik']].map(([id, n, d]) => `<button type="button" class="opt ${w.voice === id ? 'on' : ''}" data-a="voice" data-v="${id}"><b>${n}</b><span>${d}</span></button>`).join('')}</div>
+  ${w.voice === 'clone' ? `<div class="note" style="margin-top:12px">${ic('mic')}<div style="flex:1"><b>Studio-Stimme (Klon)</b> · Deutsch · liefert Wort-Zeitstempel für Schnitt und Untertitel<div class="wave ${w.wave ? 'on' : ''}">${Array.from({length: 48}, (_, i) => `<i style="height:${18 + Math.round(Math.abs(Math.sin(i * 1.7)) * 70)}%;animation-delay:${(i % 8) * .08}s"></i>`).join('')}</div></div><button class="btn sm" type="button" data-a="wave">${ic(w.wave ? 'pause' : 'play')}${w.wave ? 'Stopp' : 'Probe'}</button></div><p class="hint">Dummy: Die Probe zeigt nur die Welle, es kommt kein Ton.</p>` : ''}
+  ${w.voice === 'own' ? `<label class="drop" style="margin-top:12px" data-drop="voice">${ic('mic')}<span><b>Sprachaufnahme</b> hierher ziehen (WAV, MP3) – Spracherkennung findet die Wort-Zeiten</span><input type="file" accept="audio/*" hidden data-file="voice"></label>` : ''}
+  <h3 style="margin:22px 0 10px">Musik</h3>
+  <div class="grid2"><div class="fld"><label class="lbl" for="w-music">Titel aus eurer Bibliothek</label><select id="w-music" data-f="w.music">${['Pulse Drive (lizenzfrei)', 'Night Ops Ambient (lizenzfrei)', 'Keine Musik'].map(m => `<option ${w.music === m ? 'selected' : ''}>${m}</option>`).join('')}</select></div>
+  <label class="chk"><input type="checkbox" data-f="w.duck" ${w.duck ? 'checked' : ''}>Musik unter der Stimme automatisch leiser</label></div>
+  <div class="wz-f"><button class="btn gh" type="button" data-a="step" data-v="2">Zurück</button><button class="btn pri" type="button" data-a="step" data-v="4" ${w.clips.length ? '' : 'disabled'}>Weiter: Stil</button></div>`;
+}
+function s4() {
+  const w = S.w;
+  return `<h2>Stil</h2><p class="mut" style="margin:6px 0 16px">Ein gespeicherter Stil oder ein Referenzvideo gibt den Takt vor – das Studio merkt ihn sich für alle weiteren Videos.</p>
+  <div class="grid2" style="align-items:start"><div>
+    <span class="lbl">Gespeicherte Stile</span><div class="sugg" style="margin-bottom:16px">${w.styles.map(id => `<button type="button" data-a="style" data-v="${esc(id)}" style="${w.style === id ? 'border-color:var(--acc);color:var(--ink);background:var(--accs)' : ''}">${esc(STYLES[id] || id)}</button>`).join('')}</div>
+    <div class="fld"><label class="lbl" for="w-pace" id="pace-l">${paceTxt()}</label><input id="w-pace" type="range" min="0" max="100" data-f="w.pace" value="${w.pace}"><div class="row mut" style="justify-content:space-between;font-size:13px"><span>ruhig</span><span>schnell</span></div></div>
+    <div class="fld"><span class="lbl">Untertitel</span><div class="seg">${[['word', 'Wort für Wort'], ['line', 'Ganze Zeilen'], ['off', 'Aus']].map(([id, n]) => `<button type="button" class="${w.subs === id ? 'on' : ''}" data-a="subs" data-v="${id}">${n}</button>`).join('')}</div></div>
+    <div class="fld"><span class="lbl">Position</span><div class="seg">${[['low', 'Unten'], ['mid', 'Mitte']].map(([id, n]) => `<button type="button" class="${w.pos === id ? 'on' : ''}" data-a="pos" data-v="${id}">${n}</button>`).join('')}</div></div>
+    <div class="fld"><span class="lbl">Zooms &amp; Punch-ins</span><div class="seg">${['wenig', 'mittel', 'viel'].map(n => `<button type="button" class="${w.zoom === n ? 'on' : ''}" data-a="zoom" data-v="${n}">${n}</button>`).join('')}</div></div>
+    <label class="chk"><input type="checkbox" data-f="w.intro" ${w.intro ? 'checked' : ''}>Logo kurz am Anfang (0,5 s)</label>
+    <label class="chk"><input type="checkbox" data-f="w.endcard" ${w.endcard ? 'checked' : ''}>End-Karte „Jetzt auf Steam wunschlisten“</label>
+    <div class="fld" style="margin-top:8px"><label class="lbl" for="w-look">Farb-Look</label><select id="w-look" data-f="w.look">${['Original', 'Kräftig', 'Kühl'].map(m => `<option ${w.look === m ? 'selected' : ''}>${m}</option>`).join('')}</select></div>
+  </div><div>
+    <span class="lbl">So sehen die Untertitel aus</span>
+    <div class="phone" style="max-width:220px"><div class="sc">${scene('build', true)}</div><span class="bug"></span><div class="cap ${w.pos === 'mid' ? 'mid' : ''}" style="opacity:${w.subs === 'off' ? 0 : 1}">${w.subs === 'line' ? 'ZIEH GEBÄUDE EINFACH' : 'ZIEH <em>GEBÄUDE</em> EINFACH'}</div></div>
+    <label class="drop" style="margin-top:14px" data-drop="ref">${ic('film')}<span><b>Referenzvideo</b> hochladen – das Studio liest Tempo, Untertitel, Zooms und Musik daraus ab</span><input type="file" accept="video/*" hidden data-file="ref"></label>
+    ${w.busy === 'ref' ? `<div class="note a" style="margin-top:10px">${ic('refresh', 'spin')}<div>Referenz wird analysiert …</div></div>` : ''}
+    ${w.refs.length ? `<div class="note g" style="margin-top:10px">${ic('check')}<div><b>${esc(w.refs[w.refs.length - 1].n)}</b> als Stil gespeichert: schnelle Schnitte · Untertitel mittig, Wort für Wort · viele Zooms · energische Musik</div></div>` : ''}
+    <label class="chk"><input type="checkbox" data-f="w.keep" ${w.keep ? 'checked' : ''}>Als Standard für alle weiteren Videos merken</label>
+  </div></div>
+  <div class="wz-f"><button class="btn gh" type="button" data-a="step" data-v="3">Zurück</button><button class="btn pri" type="button" data-a="render">${ic('film')}Video erstellen</button></div>`;
+}
+const RSTEPS = ['Stimme erzeugen (ElevenLabs)', 'Wörter & Zeiten erkennen', 'Passende Szenen suchen (Claude)', 'Schnittplan schreiben (Claude)', 'Rendern auf dem Render-Helfer', 'Thumbnails & Texte vorbereiten'];
+function s5() {
+  const w = S.w;
+  if (!w.rendered) return `<h2>Video wird erstellt</h2><p class="mut" style="margin:6px 0 14px">Läuft auf dem Render-Helfer – du kannst das Fenster schließen, das Studio meldet sich.</p>
+    <div class="prog">${RSTEPS.map((n, i) => `<div class="${i < w.rstep ? 'done' : i === w.rstep ? 'run' : ''}">${ic(i < w.rstep ? 'check' : i === w.rstep ? 'refresh' : 'clock')}${n}</div>`).join('')}</div>
+    <span class="bar"><i style="width:${Math.round(w.rstep / RSTEPS.length * 100)}%"></i></span>`;
+  const v = w.vers[w.cur], segs = v.edl, words = segs.reduce((n, x) => n + (x.t ? x.t.split(/\s+/).length : 0), 0);
+  return `<div class="grid2" style="align-items:start"><div>${phoneHTML('pv-w', (w.pos === 'mid' ? 'mid' : '') + (w.capBig ? ' big' : ''))}</div><div>
+    <div class="card-h" style="margin-bottom:4px"><h2>Fertig zur Prüfung</h2></div>
+    <p class="mut" style="margin-bottom:12px">Skript ${String.fromCharCode(65 + w.vsel)} · ${esc(VAR[w.set][w.vsel].n)} · ${esc(STYLES[w.style] || w.style)}</p>
+    <div class="vers">${w.vers.map((x, i) => `<button type="button" class="${i === w.cur ? 'on' : ''}" data-a="ver" data-v="${i}">Version ${i + 1}</button>`).join('')}</div>
+    ${v.chg ? `<div class="note a">${ic('spark')}<div><b>Neu in Version ${w.cur + 1}:</b><ul class="chg">${v.chg.map(c => `<li>${esc(c)}</li>`).join('')}</ul></div></div>` : ''}
+    <div class="facts"><div><b>${segs.length}</b>Einstellungen</div><div><b>${(segs[segs.length - 1].e / segs.length).toFixed(1).replace('.', ',')} s</b>Ø pro Einstellung · ${String(segs[segs.length - 1].e.toFixed(1)).replace('.', ',')} s lang</div><div><b>${words}</b>Wörter Untertitel</div><div><b>${w.music === 'Keine Musik' ? '–' : w.duck ? '−14 dB' : '0 dB'}</b>Musik unter der Stimme</div></div>
+    <span class="lbl">Schnitt – antippen springt hin</span>
+    <div class="tl">${segs.map((s, i) => `<span style="flex:${(s.e - s.s).toFixed(2)};background:${['#3b4a63', '#4a3b63', '#634a3b', '#3b6350', '#5a3b4a', '#3b5a63', '#63593b', '#2c2c36'][i % 8]}" data-a="seek" data-v="${s.s}" role="button" tabindex="0" title="${esc(s.l || '')}">${esc((s.l || s.k).split(' · ')[0])}</span>`).join('')}</div>
+    <p class="hint">Jeder Schnitt sitzt auf einer Wortgrenze des Sprechertexts.</p>
+    <div class="fld" style="margin-top:14px"><label class="lbl" for="w-fb">Was soll anders sein?</label>
+      <div class="sugg" style="margin:0 0 8px">${['Schnitt zu spät', 'Andere Szene', 'Untertitel größer', 'Kürzer'].map(t => `<button type="button" data-a="fbTag" data-v="${t}" style="${w.fbTags.includes(t) ? 'border-color:var(--acc);color:var(--ink);background:var(--accs)' : ''}">${t}</button>`).join('')}<button type="button" data-a="fbAt">${ic('clock')}${w.fbAt == null ? 'Zeitpunkt merken' : 'bei ' + fmtT(w.fbAt)}</button></div>
+      <textarea id="w-fb" data-f="w.fb" rows="3" placeholder="z. B. Bei 0:09 kommt der Schnitt eine halbe Sekunde zu spät.">${esc(w.fb)}</textarea></div>
+    <div class="row"><button class="btn" type="button" data-a="newVer" ${w.busy ? 'disabled' : ''}>${ic('refresh')}${w.busy === 'ver' ? 'Neue Version wird erstellt …' : 'Neue Version erstellen'}</button><button class="btn pri" type="button" data-a="step" data-v="6">${ic('check')}Gefällt mir – freigeben</button></div>
+  </div></div>`;
+}
+function s6() {
+  const w = S.w, m = w.meta, sel = Object.keys(w.pl).filter(p => w.pl[p]);
+  if (!sel.includes(w.ptab)) w.ptab = sel[0] || 'yt';
+  const ttMiss = w.pl.tt && !w.ttPriv;
+  const p = w.ptab, cur = m[p];
+  const field = p === 'yt' ? `<div class="fld"><label class="lbl" for="m-t">Titel <span class="cnt ${cur.t.length > 100 ? 'over' : ''}" data-cnt="t">${cur.t.length}/100</span></label><input id="m-t" type="text" data-f="w.meta.yt.t" value="${esc(cur.t)}"></div>
+      <div class="fld"><label class="lbl" for="m-d">Beschreibung</label><textarea id="m-d" data-f="w.meta.yt.d" rows="6">${esc(cur.d)}</textarea></div>
+      <div class="fld"><label class="lbl" for="m-g">Tags</label><input id="m-g" type="text" data-f="w.meta.yt.g" value="${esc(cur.g)}"></div>`
+    : `<div class="fld"><label class="lbl" for="m-t">${p === 'ig' ? 'Caption' : 'Text'} mit Hashtags <span class="cnt ${cur.t.length > 2200 ? 'over' : ''}" data-cnt="t">${cur.t.length}/2.200</span></label><textarea id="m-t" data-f="w.meta.${p}.t" rows="6">${esc(cur.t)}</textarea></div>`;
+  const tt = p !== 'tt' ? '' : `<div class="grid2"><div class="fld"><label class="lbl" for="tt-priv">Wer darf es sehen? (Pflicht, ohne Voreinstellung)</label><select id="tt-priv" data-f="w.ttPriv"><option value="">Bitte wählen …</option>${['Alle', 'Follower', 'Freunde', 'Nur ich'].map(o => `<option ${w.ttPriv === o ? 'selected' : ''}>${o}</option>`).join('')}</select></div>
+      <div><span class="lbl">Erlauben (nichts vorausgewählt)</span><label class="chk" style="padding:4px 0"><input type="checkbox" data-f="w.ttCom" ${w.ttCom ? 'checked' : ''}>Kommentare</label><label class="chk" style="padding:4px 0"><input type="checkbox" data-f="w.ttDuet" ${w.ttDuet ? 'checked' : ''}>Duett</label><label class="chk" style="padding:4px 0"><input type="checkbox" data-f="w.ttStitch" ${w.ttStitch ? 'checked' : ''}>Stitch</label></div></div>
+      <label class="chk"><input type="checkbox" data-f="w.ttBrand" ${w.ttBrand ? 'checked' : ''}>Werbung kennzeichnen (eigene Marke)</label>
+      <div class="note w" style="margin-top:6px">${ic('alert')}<div>Solange TikTok die App nicht geprüft hat, erscheinen Beiträge nur <b>privat</b>. Alternative: als <b>Entwurf in die TikTok-App</b> schicken und dort fertig posten (z. B. mit Trend-Sound).</div></div>
+      <p class="decl">Mit dem Veröffentlichen stimmst du der Musiknutzungsbestätigung von TikTok zu.</p>`;
+  return `<h2>Veröffentlichen</h2><p class="mut" style="margin:6px 0 16px">Thumbnail wählen, Texte prüfen, Termin setzen. Bis zum Termin bleibt alles änderbar.</p>
+  <div class="card-h" style="margin-bottom:10px"><h3>Thumbnail</h3><button class="btn sm" type="button" data-a="thumbs">${ic('refresh')}Neue Varianten</button></div>
+  <div class="thumbs">${THUMBS[w.tset].map((t, i) => `<button type="button" class="thumb ${w.thumb === i ? 'on' : ''}" data-a="thumb" data-v="${i}" aria-label="Thumbnail ${i + 1}">${scene(t.k, true)}<span class="lg"></span><b>${esc(t.t)}</b></button>`).join('')}</div>
+  <p class="hint">YouTube und Instagram nehmen dieses Bild. TikTok erlaubt nur ein Bild aus dem Video – ${w.ttFirst ? 'deshalb kommt das Titelbild als erstes Bild ins Video.' : 'es wird das beste Standbild genommen.'} <label class="chk" style="display:inline-flex;padding:0 0 0 6px"><input type="checkbox" data-f="w.ttFirst" ${w.ttFirst ? 'checked' : ''}>Titelbild bei TikTok als erstes Bild</label></p>
+  <h3 style="margin:22px 0 10px">Texte je Plattform</h3>
+  <div class="ptabs">${sel.map(x => `<button type="button" class="${x === p ? 'on' : ''} ${x === 'tt' && ttMiss ? 'bad' : ''}" data-a="ptab" data-v="${x}"><span class="pl ${x}">${PS[x]}</span></button>`).join('')}</div>
+  <div class="row" style="justify-content:flex-end;margin-bottom:8px"><button class="btn sm" type="button" data-a="altMeta">${ic('refresh')}Neu vorschlagen</button></div>
+  ${field}<div class="seo" id="seo">${seoHTML(p)}</div>${tt}
+  <label class="chk"><input type="checkbox" data-f="w.ai" ${w.ai ? 'checked' : ''}>Als KI-erzeugt kennzeichnen (Stimmklon) – alle drei Plattformen bieten dafür eine Angabe</label>
+  <h3 style="margin:18px 0 10px">Wann?</h3>
+  <div class="seg" style="margin-bottom:12px">${[['now', 'Sofort'], ['plan', 'Planen']].map(([id, n]) => `<button type="button" class="${w.when === id ? 'on' : ''}" data-a="when" data-v="${id}">${n}</button>`).join('')}</div>
+  ${w.when === 'plan' ? `<div class="grid2"><div class="fld"><label class="lbl" for="w-date">Datum</label><input id="w-date" type="date" data-f="w.date" value="${w.date}"></div><div class="fld"><label class="lbl" for="w-time">Uhrzeit</label><input id="w-time" type="time" data-f="w.time" value="${w.time}"></div></div>
+  <div class="sugg" style="margin:-6px 0 12px">${[['2027-01-08', '13:00', 'Fr 08.01. · 13:00'], ['2027-01-09', '11:00', 'Sa 09.01. · 11:00'], ['2027-01-10', '18:00', 'So 10.01. · 18:00']].map(([d, t, l]) => `<button type="button" data-a="slot" data-v="${d}|${t}">${l}</button>`).join('')}</div>
+  <p class="hint">YouTube übernimmt den Termin selbst. Instagram und TikTok veröffentlicht das Dashboard pünktlich – dafür muss kein PC laufen.</p>` : ''}
+  <div class="wz-f"><button class="btn gh" type="button" data-a="step" data-v="5">Zurück</button><span class="row">${ttMiss ? '<span class="hint warn">TikTok: bitte Sichtbarkeit wählen</span>' : ''}<button class="btn pri" type="button" data-a="publish" ${ttMiss || !sel.length ? 'disabled' : ''}>${ic('send')}${w.when === 'plan' ? 'Freigeben &amp; planen' : 'Freigeben &amp; veröffentlichen'}</button></span></div>`;
+}
+const seoHTML = p => seo(p, S.w.meta[p]).map(([ok, t]) => `<div>${ic(ok ? 'check' : 'alert', ok ? 'ok' : 'warn')}${esc(t)}</div>`).join('');
+function doneBox() {
+  const w = S.w, sel = Object.keys(w.pl).filter(p => w.pl[p]);
+  return `<section class="card done-box">${ic('check')}<h2>${w.when === 'plan' ? 'Geplant' : 'Wird veröffentlicht'}</h2><p>„${esc(w.title || 'Neuer Map-Editor: Bau deine eigene Front')}“ ${w.when === 'plan' ? `geht am ${fmtDT(w.date + 'T' + w.time)} online` : 'geht jetzt online'} – auf ${sel.map(p => PS[p]).join(', ')}.</p>
+  <div class="row" style="justify-content:center;margin-top:16px"><a class="btn pri" href="#plan">${ic('cal')}Zum Upload-Plan</a><button class="btn" type="button" data-a="again">${ic('plus')}Noch ein Video</button></div></section>`;
+}
+
+V.schnell = () => {
+  const q = S.q;
+  const f = q.file;
+  return `<div class="wz"><section class="card">
+    <h2>Schnellmodus: Skript rein, Video raus</h2><p class="mut" style="margin:6px 0 16px">Eine .md- oder .txt-Datei mit Sprechertext genügt. Das Studio wählt Vorlage, Szenen, Schnitt, Thumbnail und Texte selbst – und legt dir das Ergebnis zur Freigabe hin.</p>
+    <label class="drop" data-drop="md">${ic('upload')}<span><b>Skript-Datei</b> hierher ziehen oder klicken (.md, .txt)</span><input type="file" accept=".md,.txt,text/markdown,text/plain" hidden data-file="md"></label>
+    <div class="row" style="margin-top:10px"><button class="btn sm" type="button" data-a="sampleMd">${ic('book')}Beispiel-Skript laden</button></div>
+    ${f ? `<div class="card" style="margin-top:16px;background:var(--p2)"><div class="card-h"><h3>${esc(f.title)}</h3><span class="mono mut">${esc(f.name)}</span></div>
+      <div class="facts"><div><b>${f.words}</b>Wörter</div><div><b>≈ ${f.secs} s</b>gesprochen</div><div><b>${esc(TPL.find(t => t.id === f.tpl).n)}</b>Vorlage erkannt</div><div><b>${f.beats.length}</b>Abschnitte</div></div>
+      ${f.beats.map(b => `<p style="font-size:14px;margin:8px 0 0"><b>${esc(b.h || 'Text')}:</b> <span class="mut">${esc(b.t.join(' '))}</span></p>`).join('')}
+      ${f.markers.length ? `<p class="hint" style="margin-top:10px">Hinweise im Skript: ${f.markers.map(m => esc(m[0] + ': ' + m[1])).join(' · ')}</p>` : ''}
+      ${f.dup.length ? `<div class="note w" style="margin-top:12px">${ic('alert')}<div><b>Ähnliches Thema gab es schon:</b> ${f.dup.map(x => `„${esc(x.v.t)}“ (${ST[x.v.st][0].toLowerCase()})`).join(', ')}. Weiter nur, wenn es ein anderer Inhalt ist.</div></div>` : ''}
+      ${f.secs > 60 ? `<div class="note w" style="margin-top:12px">${ic('alert')}<div>Mit ≈ ${f.secs} s wird es lang für ein Short – das Studio kürzt auf 60 s oder du teilst das Skript.</div></div>` : ''}
+    </div>
+    <div class="grid2" style="margin-top:16px"><div class="fld"><span class="lbl">Stimme</span><div class="seg">${[['clone', 'Stimmklon'], ['own', 'Aufnahme folgt']].map(([id, n]) => `<button type="button" class="${q.voice === id ? 'on' : ''}" data-a="qVoice" data-v="${id}">${n}</button>`).join('')}</div></div>
+    <div class="fld"><span class="lbl">Szenen</span><p class="mut" style="font-size:14px">automatisch aus der Footage-Bibliothek, passend zu den Begriffen im Skript</p></div></div>
+    ${q.busy ? `<div class="prog">${RSTEPS.map((n, i) => `<div class="${i < q.step ? 'done' : i === q.step ? 'run' : ''}">${ic(i < q.step ? 'check' : i === q.step ? 'refresh' : 'clock')}${n}</div>`).join('')}</div>` : ''}
+    ${q.done ? `<div class="note g">${ic('check')}<div><b>Fertig – bitte prüfen.</b> „${esc(f.title)}“ liegt jetzt unter <b>Freigabe</b>. Nichts geht ohne dein Okay raus.</div></div><div class="row" style="margin-top:12px"><a class="btn pri" href="#studio">${ic('eye')}Zur Freigabe</a></div>`
+      : `<div class="wz-f"><span class="hint">Am Ende entscheidest immer du: ansehen, Feedback oder freigeben.</span><button class="btn pri" type="button" data-a="qGo" ${q.busy ? 'disabled' : ''}>${ic('spark')}Video automatisch erstellen</button></div>`}` : ''}
+  </section><aside class="card"><h3>So darf das Skript aussehen</h3>
+    <p class="mut" style="font-size:14px;margin:8px 0">Reiner Sprechertext reicht. Wer mehr steuern will, nutzt Überschriften und Hinweise:</p>
+    <div class="code"><pre>${esc('# Titel des Videos\n\n## Hook\nDer erste Satz zieht rein.\n\n## Hauptteil\n[Szene: Map-Editor]\nWas gezeigt wird …\n\n## Aufruf\nJetzt wunschlisten!')}</pre></div>
+    <p class="hint" style="margin-top:10px"><b>[Szene: …]</b> wünscht eine Szene, <b>[Titel: …]</b> einen Videotitel, <b>[Musik: …]</b> einen Track.</p>
+  </aside></div>`;
+};
+function parseMd(txt, name) {
+  const lines = txt.replace(/\r/g, '').split('\n'); let title = '', cur = {h: '', t: []}; const beats = [];
+  for (const l of lines) {
+    const h = l.match(/^(#{1,3})\s+(.+)/);
+    if (h) { if (!title && h[1] === '#') { title = h[2].trim(); continue; } if (cur.h || cur.t.length) beats.push(cur); cur = {h: h[2].trim(), t: []}; continue; }
+    const s = l.replace(/\[[^\]]*\]/g, '').trim(); if (s) cur.t.push(s);
+  }
+  if (cur.h || cur.t.length) beats.push(cur);
+  const text = beats.map(b => b.t.join(' ')).join(' '), words = text.split(/\s+/).filter(Boolean).length;
+  const markers = [...txt.matchAll(/\[(Szene|Titel|Clip|Musik):\s*([^\]]+)\]/gi)].map(m => [m[1], m[2].trim()]);
+  const tpl = /devlog/i.test(txt) ? 'devlog' : /patch|update/i.test(txt) ? 'patch' : /tipp/i.test(txt) ? 'tipps' : /season|trailer|teaser/i.test(txt) ? 'teaser' : 'feature';
+  const t = title || name.replace(/\.(md|txt)$/i, '');
+  return {name, title: t, beats, words, secs: Math.max(1, Math.round(words * .46 + 2)), markers, tpl, dup: similar(t).slice(0, 3)};
+}
+
+V.plan = () => {
+  const items = S.videos.filter(v => v.st === 'planned').sort((a, b) => a.at.localeCompare(b.at));
+  const days = {}; items.forEach(v => (days[v.at.slice(0, 10)] = days[v.at.slice(0, 10)] || []).push(v));
+  const first = items[0] ? dObj(items[0].at) : new Date(2027, 0, 1);
+  const y = first.getFullYear(), mo = first.getMonth(), start = (new Date(y, mo, 1).getDay() + 6) % 7, nd = new Date(y, mo + 1, 0).getDate();
+  const MN = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+  let cal = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(d => `<span class="wd">${d}</span>`).join('') + '<span></span>'.repeat(start);
+  for (let d = 1; d <= nd; d++) { const key = `${y}-${pad(mo + 1)}-${pad(d)}`; cal += `<span class="${days[key] ? 'has' : ''}" ${days[key] ? `data-a="edit" data-v="${days[key][0].id}" role="button" tabindex="0" title="${esc(days[key].map(v => v.t).join(', '))}"` : ''}>${d}</span>`; }
+  return `<div class="wz"><section class="card"><div class="card-h"><h2>Upload-Plan</h2><span class="mut">${items.length} geplant · bis zum Termin alles änderbar</span></div>
+    ${Object.keys(days).map(k => `<div class="day"><h3>${fmtD(k + 'T00:00')}</h3>${days[k].map(v => `<div class="it"><span class="tm">${v.at.slice(11, 16)}</span><div class="tx"><b>${esc(v.t)}</b><span class="row" style="margin-top:6px">${chips(v.pl)}<span class="pill st-a"><i></i>Geplant</span></span></div><span class="row"><button class="btn sm" type="button" data-a="edit" data-v="${v.id}">${ic('edit')}Bearbeiten</button></span></div>`).join('')}</div>`).join('') || '<p class="empty">Noch nichts geplant – gib im Assistenten ein Video frei.</p>'}
+    <div class="note" style="margin-top:8px">${ic('clock')}<div><b>So läuft das Veröffentlichen:</b> YouTube liegt bis zum Termin privat bereit und geht von selbst online. Instagram und TikTok lädt der Zeitplan-Dienst des Dashboards zur Uhrzeit hoch (Prüfung alle 5 Minuten).</div></div>
+  </section><aside class="card"><h3 style="margin-bottom:12px">${MN[mo]} ${y}</h3><div class="cal">${cal}</div>
+    <p class="hint" style="margin-top:12px">Gute Zeiten für eure Zielgruppe (aus den bisherigen Videos lernbar): Fr 13:00, Sa 11:00, So 18:00.</p></aside></div>`;
+};
+
+V.archiv = () => {
+  const items = S.videos.filter(v => v.st === 'live').sort((a, b) => b.at.localeCompare(a.at));
+  const r = S.chk.trim() ? similar(S.chk) : null;
+  return `<div class="wz"><section class="card"><div class="card-h"><h2>Archiv</h2><span class="mut">${items.length} veröffentlicht</span></div>
+    ${items.map(v => `<div class="it"><span class="tm" style="width:76px">${fmtD(v.at).slice(4, 10)}</span><div class="tx"><b>${esc(v.t)}</b><span class="row" style="margin-top:6px">${v.pl.map(p => `<a class="pl ${p}" href="#archiv" data-a="fakeLink">${PS[p]} ↗</a>`).join('')}</span></div><button class="btn sm" type="button" data-a="edit" data-v="${v.id}">${ic('edit')}Texte ändern</button></div>`).join('')}
+  </section><aside class="card"><h3>Themen-Gedächtnis</h3><p class="mut" style="font-size:14px;margin:6px 0 12px">Hier prüft das Studio neue Themen auf Doppelungen – du kannst es auch selbst fragen.</p>
+    <div class="fld"><label class="lbl" for="chk">Thema prüfen</label><input id="chk" type="text" data-f="chk" value="${esc(S.chk)}" placeholder="z. B. Map-Editor oder Patch"></div>
+    <div id="chkr">${chkHTML(r)}</div>
+    <span class="lbl" style="margin-top:14px">Schon behandelt</span><div class="mem">${S.videos.filter(v => v.st === 'live' || v.st === 'planned').map(v => `<span>${esc(v.t.replace(/ –.*| \|.*|:.*/, ''))}</span>`).join('')}</div>
+  </aside></div>`;
+};
+const chkHTML = r => r == null ? '' : r.length ? `<div class="note w">${ic('alert')}<div><b>Ähnlich:</b> ${r.slice(0, 3).map(x => `„${esc(x.v.t)}“ (${STI[x.v.st]})`).join(', ')} – gemeinsam: ${esc([...new Set(r.slice(0, 3).flatMap(x => x.hit))].join(', '))}</div></div>` : `<div class="note g">${ic('check')}<div>Neues Thema – noch nichts Ähnliches.</div></div>`;
+
+V.einstellungen = () => {
+  const s = S.set;
+  return `<div class="grid2" style="align-items:start"><section class="card"><h2 style="margin-bottom:10px">Verbundene Konten</h2>
+    ${[['yt', 'YT', 'YouTube-Kanal', 'PLANIGAMES · Google-Cloud-Projekt mit Upload-Recht'], ['ig', 'IG', 'Instagram (Profi-Konto)', '@planigames · Meta-App mit Veröffentlichungs-Recht'], ['tt', 'TT', 'TikTok', '@planigames · Content Posting API']].map(([p, a, n, d]) => `<div class="acc"><span class="av" style="color:${{yt: '#ff5d5d', ig: '#f472b6', tt: '#2ee6e0'}[p]}">${a}</span><div class="tx"><b>${n}</b><span class="mut" style="font-size:13px">${s.conn[p] ? d : 'nicht verbunden'}</span>${p === 'tt' && s.conn.tt ? '<span class="hint warn" style="display:block">TikTok-Prüfung beantragt – bis dahin nur private Beiträge</span>' : ''}</div><button class="btn sm ${s.conn[p] ? '' : 'pri'}" type="button" data-a="conn" data-v="${p}">${s.conn[p] ? 'Trennen' : 'Verbinden'}</button></div>`).join('')}
+    <p class="hint" style="margin-top:10px">${ic('lock')} Zugangsschlüssel liegen verschlüsselt auf dem Server, nur Inhaber sehen diese Seite.</p>
+  </section><section class="card"><h2 style="margin-bottom:10px">KI-Motor</h2>
+    ${[['api', 'Claude API', 'Empfohlen. Läuft automatisch, auch nachts. Bezahlt wird pro Nutzung, mit Monatslimit.'], ['code', 'Claude Code im Abo (halbautomatisch)', 'Kein Extra-Geld: Du gibst am Studio-PC selbst den Auftrag. Kein Dauerbetrieb, kein Planen über Nacht.'], ['local', 'Lokale KI (Open Source)', 'Kostenlos pro Video, aber schwächer bei deutschen Texten und SEO, mehr Pflege.']].map(([id, n, d]) => `<button type="button" class="opt ${s.ai === id ? 'on' : ''}" style="margin-bottom:8px" data-a="ai" data-v="${id}"><b>${n}</b><span>${d}</span></button>`).join('')}
+    ${s.ai === 'api' ? `<div class="fld" style="margin-top:12px"><label class="lbl" for="s-limit">Monatslimit (US-Dollar)</label><input id="s-limit" type="number" min="5" step="5" data-f="set.limit" value="${s.limit}"></div><span class="bar"><i style="width:${Math.min(100, 12.4 / Math.max(1, s.limit) * 100)}%"></i></span><p class="hint">Diesen Monat 12,40 $ · 13 Videos</p>` : ''}
+  </section><section class="card"><h2 style="margin-bottom:10px">Stimme &amp; Render-Helfer</h2>
+    <div class="acc"><span class="av">${ic('mic')}</span><div class="tx"><b>ElevenLabs · Studio-Stimme (Klon)</b><span class="mut" style="font-size:13px">Professioneller Stimmklon · Deutsch</span></div><button class="btn sm" type="button" data-a="toast" data-v="Dummy: Stimmprobe ohne Ton">Testen</button></div>
+    ${[['pc', 'Studio-PC', 'Online · Grafikkarte zum Rendern · Footage-Ordner D:\\Footage\\FRONTLINERS'], ['vps', 'Mietserver', 'Läuft rund um die Uhr · ca. 5–15 € im Monat · Footage wird hochgeladen']].map(([id, n, d]) => `<button type="button" class="opt ${s.worker === id ? 'on' : ''}" style="margin-top:8px" data-a="worker" data-v="${id}"><b>${ic('cpu')} ${n}</b><span>${esc(d)}</span></button>`).join('')}
+  </section><section class="card"><h2 style="margin-bottom:10px">Marke &amp; SEO</h2>
+    <span class="lbl">Farben</span><div class="sw" style="margin-bottom:14px">${['#ff7d1a', '#ffab3d', '#111114', '#f3f3f6'].map(c => `<i style="background:${c}" title="${c}"></i>`).join('')}</div>
+    <div class="fld"><label class="lbl" for="s-kw">Hauptbegriffe</label><input id="s-kw" type="text" value="FRONTLINERS, Indie-Shooter, Multiplayer, Map-Editor, Season 2"></div>
+    <div class="fld"><label class="lbl" for="s-ht">Standard-Hashtags</label><input id="s-ht" type="text" value="#frontliners #indiegame #gamedev"></div>
+    <div class="fld"><label class="lbl" for="s-end">Text der End-Karte</label><input id="s-end" type="text" value="Jetzt auf Steam wunschlisten"></div>
+  </section></div>`;
+};
+
+/* ---------- Konzept ---------- */
+const FEAS = [
+  ['y', 'Skript-Vorschläge', 'Claude schreibt drei Varianten mit Sprechertext und Aufbau – aus Thema, Spiel-Infos, Vorlage und eurem Stil. Neu vorschlagen oder selbst ändern.'],
+  ['y', 'Themen-Doppelung erkennen', 'Claude vergleicht das neue Thema mit allen bisherigen Videos und fragt nach, wenn es ähnlich ist. Du entscheidest.'],
+  ['y', 'Stimmklon (ElevenLabs)', 'Professioneller Stimmklon ab dem Creator-Tarif. Liefert Wort-Zeitstempel – die Grundlage für Schnitt und Untertitel.'],
+  ['y', 'Eigene Sprachaufnahme', 'Spracherkennung (Whisper, läuft auf dem Render-Helfer kostenlos) findet die Wort-Zeiten.'],
+  ['p', 'Automatischer Schnitt', 'Gut für Shorts: passende Szenen, Zooms, Untertitel, Musik, Schnitte auf Wortgrenzen. Kein Profi-Cutter – Feinheiten über Feedback-Runden.'],
+  ['p', 'Stil merken & Referenzvideo', 'Tempo, Untertitel-Look, Zooms und Musik lassen sich aus einem Video ablesen und als Stil speichern. Ein 1:1-Kopieren gibt es nicht.'],
+  ['y', 'Feedback → neue Version', 'Feedback mit Zeitpunkt wird zu Änderungen am Schnittplan; neu gerendert ist ein Short in wenigen Minuten.'],
+  ['p', 'Thumbnails automatisch', 'Beste Standbilder plus Titel-Vorlage. YouTube und Instagram nehmen eigene Bilder, TikTok nur ein Bild aus dem Video.'],
+  ['y', 'SEO-Texte je Plattform', 'Titel, Captions, Hashtags mit den Regeln und Längen jeder Plattform und eurem Keyword-Profil – neu würfeln oder selbst schreiben.'],
+  ['p', 'Hochladen auf alle drei', 'Über die offiziellen Schnittstellen. TikTok: öffentlich erst nach der App-Prüfung durch TikTok.'],
+  ['y', 'Planen', 'YouTube plant selbst. Instagram und TikTok veröffentlicht das Dashboard zur Uhrzeit – dafür muss kein PC laufen.'],
+  ['y', 'Bis zum Termin ändern', 'Instagram und TikTok werden erst zum Termin hochgeladen, YouTube-Texte sind jederzeit änderbar.'],
+  ['p', 'Nach dem Upload ändern', 'YouTube: ja. Instagram und TikTok lassen Texte per Schnittstelle nicht mehr ändern – nur in der App.'],
+  ['y', 'Upload-Plan & Archiv', 'Ansichten über eure eigenen Daten im Dashboard.'],
+  ['y', 'Schnellmodus (.md hochladen)', 'Funktioniert, wenn die Footage-Bibliothek beschriftet ist. Die Freigabe bleibt Pflicht.'],
+  ['n', 'Alles nur auf dem Webspace', 'Rendern und Spracherkennung laufen auf normalem Webspace nicht (keine langen Prozesse, kein Videoschnitt). Dafür gibt es den Render-Helfer.'],
+  ['n', 'Claude über euer Abo auf der Website', 'Abo-Zugänge sind nur für Claude-Apps und Claude Code bei persönlicher Nutzung erlaubt. Eigene Programme brauchen die API.'],
+];
+const FLOW = [
+  ['Thema & Check', 'Doppelungen gegen das Archiv prüfen', 'Claude'], ['Skript', 'Drei Varianten, du wählst', 'Claude'], ['Stimme', 'Stimmklon oder eigene Aufnahme, mit Wort-Zeiten', 'ElevenLabs · Whisper'],
+  ['Szenen finden', 'Aufnahmen einmal analysieren: Szenenwechsel, Standbilder, was zu sehen ist', 'Render-Helfer · Claude'], ['Schnittplan', 'Welche Szene wann, Zooms, Untertitel, Musik', 'Claude'],
+  ['Rendern', '9:16-Video bauen', 'Render-Helfer'], ['Thumbnail & Texte', 'Titelbilder und SEO-Texte je Plattform', 'Render-Helfer · Claude'], ['Freigabe', 'Ansehen, Feedback, freigeben', 'Du'], ['Termin & Upload', 'Pünktlich auf alle Plattformen', 'Dashboard'],
+];
+const EDL_TXT = `{
+  "format": "1080x1920",
+  "voice": "stimme_v1.mp3",
+  "shots": [
+    {"from": 0.0, "to": 2.8, "clip": "flyover_city.mp4",    "in": 12.4, "zoom": [1.0, 1.18]},
+    {"from": 2.8, "to": 6.2, "clip": "editor_overview.mp4", "in": 41.0, "crop": "mitte"},
+    {"from": 6.2, "to": 9.6, "clip": "editor_build_01.mp4", "in": 73.5, "zoom": [1.0, 1.15]}
+  ],
+  "captions": {"stil": "wortweise", "position": "unten"},
+  "music": {"track": "pulse_drive.mp3", "leiser_unter_stimme_db": -14},
+  "endcard": "wunschliste"
+}`;
+const PRICE = {opus: [4, 20, 'Claude Opus 5.6'], sonnet: [2, 10, 'Claude Sonnet 5.6']};
+const TOK = {script: [10000, 8000], regen: [12000, 8000], edl: [25000, 10000], fb: [20000, 6000], text: [6000, 4000]};
+function cost(c) {
+  const [pi, po] = PRICE[c.model], f = ([i, o]) => (i * pi + o * po) / 1e6;
+  const per = {'Skript-Vorschläge': f(TOK.script), 'Neu vorschlagen': f(TOK.regen) * c.regen, 'Schnittplan': f(TOK.edl), 'Feedback-Runden': f(TOK.fb) * c.fb, 'Texte & Thumbnail-Text': f(TOK.text), 'Szenen erkennen (Haiku 5.5)': (90000 * .1 + 8000 * .5) / 1e6};
+  const video = Object.values(per).reduce((a, b) => a + b, 0);
+  const voice = {creator: 22, starter: 6, own: 0}[c.voice], worker = c.worker === 'vps' ? 10 : 0;
+  return {per, video, ai: video * c.n, voice, worker, total: video * c.n + voice + worker};
+}
+const eur = n => n.toFixed(2).replace('.', ',');
+const CALC0 = {n: 30, model: 'opus', regen: 1, fb: 1, voice: 'creator', worker: 'pc'};
+function calcOut() {
+  const k = cost(S.calc), mx = Math.max(...Object.values(k.per));
+  return `<span class="lbl">Im Monat etwa</span><div class="big">${eur(k.total)} $</div>
+      <p class="mut" style="margin:6px 0 16px">KI ${eur(k.ai)} $ (${eur(k.video)} $ pro Video) · Stimme ${k.voice} $ · Render-Helfer ${k.worker ? '≈ ' + k.worker + ' €' : '0 €'}</p>
+      <span class="lbl">KI-Kosten pro Video nach Schritt</span>
+      ${Object.entries(k.per).map(([n, v]) => `<div class="br"><span>${n}</span><span class="bar"><i style="width:${(v / mx * 100).toFixed(1)}%"></i></span><span class="v">${v < .01 ? '< 0,01' : eur(v)} $</span></div>`).join('')}
+      <p class="hint" style="margin-top:12px">Annahmen je Schritt (Eingabe/Ausgabe-Tokens): Skript 10k/8k, Neu-Vorschlag 12k/8k, Schnittplan 25k/10k, Feedback 20k/6k, Texte 6k/4k, Szenen 90k/8k mit Haiku 5.5. Prompt-Caching und der Batch-Rabatt (−50 %) senken das weiter. Plattform-Schnittstellen selbst kosten nichts.</p>`;
+}
+V.konzept = () => {
+  const c = S.calc;
+  return `<nav class="cnav" aria-label="Abschnitte">${[['k-fazit', 'Fazit'], ['k-mach', 'Machbarkeit'], ['k-ablauf', 'Ablauf'], ['k-arch', 'Aufbau'], ['k-schnitt', 'Auto-Schnitt'], ['k-ki', 'KI: Abo oder API'], ['k-kosten', 'Kosten'], ['k-plat', 'Plattformen'], ['k-stufen', 'Ausbau'], ['k-fragen', 'Fragen an den Kumpel'], ['k-risiko', 'Grenzen'], ['k-quellen', 'Quellen']].map(([id, n]) => `<a href="#konzept" data-a="jump" data-v="${id}">${n}</a>`).join('')}</nav>
+  <section class="verdict" id="k-fazit"><div><h2>Machbar – mit drei Bausteinen und rund 1 $ KI-Kosten pro Video</h2>
+    <p>Das Video-Studio lässt sich so bauen, wie du es beschreibst. Das <b>Dashboard</b> bleibt die Steuerzentrale: Ideen, Skripte, Freigaben, Upload-Plan, Archiv. Schneiden und Rendern übernimmt ein kleiner <b>Render-Helfer</b> – am einfachsten auf eurem Studio-PC, wo das Gameplay ohnehin liegt. Die Intelligenz kommt über die <b>Claude-API</b> und <b>ElevenLabs</b>.</p>
+    <p>Zwei echte Grenzen: TikTok prüft die App, bevor Beiträge öffentlich erscheinen dürfen. Und bei Instagram und TikTok lassen sich Texte nach dem Veröffentlichen nicht mehr per Schnittstelle ändern – bei YouTube schon. Ein Claude-Abo darf die Website nicht nutzen; die API kostet aber nur Cent-Beträge pro Video.</p>
+    <p><b>Nächster Schritt:</b> Mit deinem Kumpel die Fragen unten klären. Dann mit Stufe 1 starten – fertige Videos hochladen, KI-Texte und Thumbnails, planen. Das bringt sofort Nutzen, noch ohne Auto-Schnitt.</p></div>
+    <div class="kf"><div><b>≈ 1 $</b><span>KI-Kosten pro Video (Claude, mit einer Extra-Runde)</span></div><div><b>≈ ${Math.round(cost(CALC0).total)} $</b><span>im Monat bei 30 Videos inkl. Stimme (Rechner unten)</span></div><div><b>Du gibst frei</b><span>Nichts geht ohne deine Freigabe raus – auch nicht im Schnellmodus</span></div></div></section>
+
+  <section class="sec" id="k-mach"><h2>Was geht, was geht mit Einschränkung</h2><p class="lead">Jede Funktion aus deiner Beschreibung, gegen die aktuellen Regeln der Plattformen und Dienste geprüft (Stand 26.12.2026).</p>
+    <div class="feas">${FEAS.map(([s, n, t]) => `<div class="fr"><span class="ft ${s}">${ic(s === 'y' ? 'check' : s === 'p' ? 'alert' : 'x')}${s === 'y' ? 'Machbar' : s === 'p' ? 'Mit Einschränkung' : 'Nicht möglich'}</span><div><b>${n}</b><p>${t}</p></div></div>`).join('')}</div></section>
+
+  <section class="sec" id="k-ablauf"><h2>So entsteht ein Video</h2><p class="lead">Neun Schritte, die meisten automatisch. Du greifst nur bei Thema, Skript-Wahl und Freigabe ein – oder im Schnellmodus nur bei der Freigabe.</p>
+    <div class="flow">${FLOW.map(([n, d, w], i) => `<div class="fs"><span class="n">Schritt ${i + 1}</span><b>${n}</b><p>${d}</p><span class="who">${w}</span></div>`).join('')}</div></section>
+
+  <section class="sec" id="k-arch"><h2>Drei Bausteine, klar getrennt</h2><p class="lead">Euer Webspace kann keine Videos schneiden – muss er auch nicht. Er steuert, der Render-Helfer arbeitet, die KI-Dienste denken mit.</p>
+    <div class="arch">
+      <div class="ab hl"><h3>${ic('home')}Dashboard</h3><span class="wh">auf eurem Webspace (wie heute)</span><ul><li>Oberfläche: Assistent, Schnellmodus, Plan, Archiv</li><li>Projekte, Versionen, Freigaben, Themen-Gedächtnis</li><li>Zugänge zu YouTube, Instagram, TikTok – verschlüsselt</li><li>Zeitplan-Dienst (Cronjob alle 5 Minuten) veröffentlicht pünktlich</li><li>Fertige Videos liegen auf dem Webspace – Instagram und TikTok holen sie zum Termin per Link ab (TikTok: Domain einmal bestätigen)</li></ul></div>
+      <div class="ab"><h3>${ic('cpu')}Render-Helfer</h3><span class="wh">Studio-PC oder Mietserver</span><ul><li>Holt Aufträge vom Dashboard, schickt fertige Videos zurück</li><li>Footage-Bibliothek: Szenenwechsel, Standbilder, Beschriftung</li><li>Spracherkennung (Whisper), Rendern (FFmpeg oder Remotion), Thumbnails</li><li>Muss nur beim Erstellen laufen – nicht zum Veröffentlichen</li></ul></div>
+      <div class="ab"><h3>${ic('cloud')}KI-Dienste</h3><span class="wh">Claude API · ElevenLabs</span><ul><li>Claude: Skripte, Themen-Check, Szenen auf Standbildern erkennen, Schnittplan, SEO-Texte</li><li>ElevenLabs: Stimmklon, Sprechertext mit Wort-Zeitstempeln</li><li>Abrechnung nach Verbrauch, mit Monatslimit</li></ul></div>
+    </div>
+    <div class="link"><span>Dashboard ⇄ Render-Helfer: Aufträge &amp; fertige Videos</span><span>Render-Helfer → KI: Skript, Bilder, Texte</span><span>Dashboard → Plattformen: pünktlich veröffentlichen</span></div>
+    <div class="note a" style="margin-top:14px">${ic('link')}<div><b>Und das Tool deines Kumpels?</b> Hat es eine Schnittstelle oder einen Austausch-Ordner, kann das Dashboard es als Render-Motor ansprechen – dann ersetzt es den Render-Helfer und Stufe 3 wird viel kleiner.</div></div></section>
+
+  <section class="sec" id="k-schnitt"><h2>Wie die KI schneidet</h2><p class="lead">Kein Zauber, sondern ein Plan in fünf Schritten – deshalb lässt er sich auch gezielt korrigieren.</p>
+    <div class="grid2"><ol style="margin:0;padding-left:20px;color:var(--ink2);font-size:15px;display:grid;gap:8px">
+      <li><b style="color:var(--ink)">Wort-Zeiten:</b> Aus der Stimme entsteht eine Liste, wann welches Wort fällt.</li>
+      <li><b style="color:var(--ink)">Bibliothek:</b> Jede Aufnahme wird einmal analysiert – Szenenwechsel erkennen, alle 2 s ein Standbild, Claude beschreibt, was zu sehen ist („Map-Editor, Gebäude wird gezogen“).</li>
+      <li><b style="color:var(--ink)">Schnittplan:</b> Claude bekommt Skript, Wort-Zeiten und Bibliothek und schreibt einen Plan: welche Szene von wann bis wann, Zooms, Untertitel, Musik.</li>
+      <li><b style="color:var(--ink)">Regeln:</b> Feste Prüfungen – Schnitt nur auf Wortgrenzen, 0,8 bis 3,5 s pro Einstellung, Hook in den ersten 2 s, keine Szene doppelt.</li>
+      <li><b style="color:var(--ink)">Rendern:</b> Der Render-Helfer baut daraus das 9:16-Video. Feedback ändert nur den Plan, dann wird neu gerendert.</li></ol>
+    <div><div class="row" style="justify-content:space-between"><span class="lbl" style="margin:0">Schnittplan (vereinfacht)</span></div><div class="code"><button class="btn sm" type="button" data-a="copy">Kopieren</button><pre id="edl">${esc(EDL_TXT)}</pre></div></div></div></section>
+
+  <section class="sec" id="k-ki"><h2>Die KI-Frage: Abo oder API?</h2><p class="lead">Kurz: Für die Automatik auf der Website braucht es die Claude-API. Das Abo bleibt für eure eigene Arbeit in Claude.</p>
+    <div class="ai">
+      <div class="aic"><span class="ft n">${ic('x')}Nicht erlaubt</span><h3>Claude-Abo auf der Website</h3><p>Abo-Zugänge (z. B. Pro, Max, Team) sind laut Anthropic nur für Claude-Apps und Claude Code bei normaler, persönlicher Nutzung gedacht. In eigenen Programmen, auch auf eurer Website, ist das ausdrücklich nicht erlaubt.</p></div>
+      <div class="aic rec"><span class="ft y">${ic('check')}Empfohlen</span><h3>Claude-API</h3><p>Abrechnung nach Verbrauch, mit Monatslimit in der Claude Console. Preise je 1 Mio. Tokens, Eingabe / Ausgabe (Stand 10.12.2026):</p><ul class="prices"><li><b>Opus 5.6</b><span>4 $ / 20 $</span></li><li><b>Sonnet 5.6</b><span>2 $ / 10 $</span></li><li><b>Haiku 5.5</b><span>0,10 $ / 0,50 $</span></li></ul><p>Opus 5.6 setzt die normale 30-Tage-Datenaufbewahrung voraus – Standard bei einem API-Konto.</p></div>
+      <div class="aic"><span class="ft p">${ic('alert')}Halbautomatisch</span><h3>Claude Code im Abo</h3><p>Du arbeitest selbst in Claude Code am Studio-PC; ein lokaler Video-Helfer (MCP-Schnittstelle) gibt Claude Zugriff auf Footage, Schnitt und Dashboard. Kein Extra-Geld – aber nur, solange du am Rechner sitzt. Kein Dauerbetrieb, kein Planen über Nacht.</p></div>
+      <div class="aic"><span class="ft p">${ic('alert')}Teilweise</span><h3>Lokale Open-Source-KI</h3><p>Kostenlos pro Video, aber schwächer bei deutschen Texten, SEO und Bildverständnis, dazu mehr Pflege. Sinnvoll für Spracherkennung (Whisper) und Szenenwechsel – das läuft ohnehin lokal auf dem Render-Helfer.</p></div>
+    </div></section>
+
+  <section class="sec" id="k-kosten"><h2>Was kostet das im Monat?</h2><p class="lead">Schätzung mit den aktuellen Preisen. Stell ein, wie ihr arbeiten wollt.</p>
+    <div class="calc"><div class="card">
+      <div class="fld"><label class="lbl" for="c-n">Videos im Monat: <b id="c-n-l" style="color:var(--ink)">${c.n}</b></label><input id="c-n" type="range" min="4" max="60" step="1" data-f="calc.n" value="${c.n}"></div>
+      <div class="fld"><span class="lbl">KI-Modell</span><div class="seg">${Object.keys(PRICE).map(id => `<button type="button" class="${c.model === id ? 'on' : ''}" data-a="cModel" data-v="${id}">${PRICE[id][2]}</button>`).join('')}</div></div>
+      <div class="grid2"><div class="fld"><span class="lbl">Neu-Vorschläge pro Video</span><div class="seg">${[0, 1, 2, 3].map(n => `<button type="button" class="${c.regen === n ? 'on' : ''}" data-a="cRegen" data-v="${n}">${n}</button>`).join('')}</div></div>
+      <div class="fld"><span class="lbl">Feedback-Runden pro Video</span><div class="seg">${[0, 1, 2, 3].map(n => `<button type="button" class="${c.fb === n ? 'on' : ''}" data-a="cFb" data-v="${n}">${n}</button>`).join('')}</div></div></div>
+      <div class="fld"><span class="lbl">Stimme</span><div class="seg">${[['creator', 'ElevenLabs Creator · 22 $'], ['starter', 'Starter · ca. 6 $'], ['own', 'Eigene Aufnahme']].map(([id, n]) => `<button type="button" class="${c.voice === id ? 'on' : ''}" data-a="cVoice" data-v="${id}">${n}</button>`).join('')}</div></div>
+      <div class="fld"><span class="lbl">Render-Helfer</span><div class="seg">${[['pc', 'Studio-PC · 0 €'], ['vps', 'Mietserver · ca. 10 €']].map(([id, n]) => `<button type="button" class="${c.worker === id ? 'on' : ''}" data-a="cWorker" data-v="${id}">${n}</button>`).join('')}</div></div>
+    </div><div class="card" id="calc-out">${calcOut()}</div></div></section>
+
+  <section class="sec" id="k-plat"><h2>Was die Plattformen erlauben</h2><p class="lead">Aus den offiziellen Entwickler-Dokus, Stand 26.12.2026. Das bestimmt, was das Studio automatisch kann.</p>
+    <div class="plat">${[
+      ['yt', 'YouTube Shorts', [['check', 'Hochladen', 'Offizielle Schnittstelle, eigenes Upload-Kontingent: 100 Uploads am Tag.'], ['check', 'Planen', 'YouTube veröffentlicht selbst zum Termin (Video liegt bis dahin privat).'], ['check', 'Thumbnail', 'Eigenes Bild, auch bei Shorts – nach der Verarbeitung setzen.'], ['check', 'Später ändern', 'Titel, Beschreibung und Tags jederzeit.'], ['alert', 'Hürden', 'Google-Cloud-Projekt, einmal mit dem Kanal anmelden. Die App auf „In Produktion“ stellen – im Testmodus läuft die Anmeldung nach 7 Tagen ab. Laut aktueller Doku keine „Privat“-Sperre mehr für ungeprüfte Projekte.']]],
+      ['ig', 'Instagram Reels', [['check', 'Hochladen', 'Profi-Konto (Business oder Creator) und eine Meta-App mit Veröffentlichungs-Recht.'], ['alert', 'Planen', 'Kein Termin in der Schnittstelle – das Dashboard veröffentlicht zur Uhrzeit.'], ['check', 'Titelbild', 'Eigenes Bild möglich.'], ['x', 'Später ändern', 'Per Schnittstelle nur Kommentare an/aus – Texte nur in der App.'], ['alert', 'Grenzen', '50 bis 100 Beiträge pro Tag über die Schnittstelle (Meta nennt beide Zahlen). KI-Kennzeichnung möglich.']]],
+      ['tt', 'TikTok', [['alert', 'Hochladen', 'Öffentlich erst nach der App-Prüfung durch TikTok. Bis dahin sind Beiträge nur privat sichtbar (Konto auf privat). Alternative: als Entwurf in die TikTok-App schicken und dort posten.'], ['alert', 'Planen', 'Kein Termin in der Schnittstelle – das Dashboard veröffentlicht zur Uhrzeit.'], ['alert', 'Titelbild', 'Nur ein Bild aus dem Video. Trick: Titelbild als erstes Bild einbauen.'], ['x', 'Später ändern', 'Nicht per Schnittstelle.'], ['alert', 'Pflicht', 'Sichtbarkeit und Kommentare/Duett/Stitch jedes Mal selbst wählen, nichts vorausgewählt, Vorschau, Zustimmungs-Hinweis. Rund 15 Beiträge pro Tag. KI-Kennzeichnung möglich.']]],
+    ].map(([p, n, rows]) => `<div class="card pc"><h3><span class="pl ${p}">${n}</span></h3>${rows.map(([i, h, t]) => `<div class="pr">${ic(i, i === 'check' ? 'ok' : i === 'x' ? 'bad' : 'warn')}<div><b>${h}</b>${t}</div></div>`).join('')}</div>`).join('')}</div>
+    <div class="note" style="margin-top:12px">${ic('send')}<div><b>Abkürzung:</b> Ein Veröffentlichungs-Dienst (z. B. Ayrshare oder Upload-Post) hat die Prüfungen schon hinter sich und plant für alle Plattformen – kostet aber monatlich. Preise vorher auf deren Seiten prüfen.</div></div></section>
+
+  <section class="sec" id="k-stufen"><h2>In vier Stufen bauen</h2><p class="lead">Jede Stufe ist für sich nützlich. Aufwand grob geschätzt.</p>
+    <div class="phases">${[
+      ['Veröffentlichen & Planen', 'Fertiges Video hochladen (aus CapCut oder dem Tool deines Kumpels), KI-Texte und Thumbnail, Termin, Upload-Plan, Archiv, Themen-Check. TikTok-Prüfung gleich am Anfang beantragen.', 'ca. 2 Wochen + Wartezeit TikTok'],
+      ['Skript & Stimme', 'Thema → drei Skript-Varianten, Stimmklon über ElevenLabs, Untertitel aus den Wort-Zeiten.', 'ca. 1–2 Wochen'],
+      ['Auto-Schnitt', 'Render-Helfer, Footage-Bibliothek mit Analyse, Schnittplan, Vorschau, Feedback und Versionen.', 'ca. 3–4 Wochen'],
+      ['Stil & Schnellmodus', 'Stil-Profile, Referenzvideos, Vorlagen wie Devlog, .md hochladen → fertiges Video.', 'ca. 2 Wochen'],
+    ].map(([n, t, e], i) => `<div class="ph"><span class="n">${i + 1}</span><h3>${n}</h3><p>${t}</p><span class="ef">${e}</span></div>`).join('')}</div></section>
+
+  <section class="sec" id="k-fragen"><h2>Fragen an deinen Kumpel</h2><p class="lead">Damit wir wissen, ob wir sein Tool anbinden oder selbst bauen. Zum Abhaken beim Gespräch.</p>
+    <div class="qa">${['Läuft sein Tool lokal auf seinem Rechner oder als Web-Dienst?', 'Gibt es eine Schnittstelle (API) oder einen Austausch-Ordner, über den unser Dashboard Aufträge schicken und fertige Videos abholen kann?', 'Welche KI nutzt er für Skript, Schnitt und Texte – über eine API (was kostet ihn ein Video) oder lokal?', 'Womit schneidet und rendert er (FFmpeg, Remotion, etwas Eigenes)? Kann man Vorlagen und Stile übergeben?', 'Wie erkennt sein Tool, welche Szene zu welchem Satz passt?', 'Wie lädt er zu TikTok, Instagram und YouTube hoch – eigene geprüfte Apps oder ein Dienst? Ist seine TikTok-App geprüft?', 'Dürften wir sein Tool mitnutzen oder lizenzieren – und zu welchen Bedingungen?', 'Wie viele Videos macht er im Monat, und wie oft muss er noch von Hand nachschneiden?'].map((q, i) => `<label><input type="checkbox" data-a="qa" data-v="${i}" ${S.checks[i] ? 'checked' : ''}>${esc(q)}</label>`).join('')}</div></section>
+
+  <section class="sec" id="k-risiko"><h2>Ehrliche Grenzen</h2><p class="lead">Damit es später keine Enttäuschung gibt.</p>
+    <div class="risk">${[
+      ['Auto-Schnitt ist gut, nicht perfekt', 'Rechnet mit ein bis zwei Feedback-Runden. Die Qualität hängt an gut beschrifteten Aufnahmen mit Abwechslung.'],
+      ['App-Prüfungen brauchen Zeit', 'TikTok (und je nach Fall Meta) prüfen Tage bis Wochen. Früh beantragen, bis dahin als Entwurf oder privat testen.'],
+      ['Keine Trend-Sounds per Schnittstelle', 'Musik im Video muss lizenzfrei sein. Für Trend-Sounds bei TikTok: Entwurf in die App schicken und dort posten.'],
+      ['„Perfektes SEO“ gibt es nicht', 'Bei Shorts zählen vor allem Hook und Zuschauen bis zum Ende. Gute Titel und Hashtags helfen bei Suche und Einordnung.'],
+      ['KI-Stimme kennzeichnen', 'Alle drei Plattformen bieten eine KI-Angabe – bei Stimmklon einschalten.'],
+      ['Schlüssel und Kosten im Griff', 'Zugänge verschlüsselt, nur Inhaber. Monatslimit in der Claude Console plus Zähler im Dashboard. Remotion ist bis 3 Personen kostenlos, darüber kostenpflichtig – FFmpeg geht immer gratis.'],
+    ].map(([h, t]) => `<div class="note">${ic('alert')}<div><b>${h}.</b> ${t}</div></div>`).join('')}</div></section>
+
+  <section class="sec" id="k-quellen"><h2>Quellen</h2><p class="lead">Geprüft am 26.12.2026. Plattform-Regeln ändern sich – vor dem Bau noch einmal ansehen.</p>
+    <ul class="src">${[
+      ['Anthropic: Abo-Zugänge nur in Claude-Apps und Claude Code', 'https://code.claude.com/docs/en/legal-and-compliance'],
+      ['Claude: aktuelle API-Preise', 'https://platform.claude.com/docs/en/about-claude/pricing'],
+      ['YouTube: Videos hochladen (Kontingent)', 'https://developers.google.com/youtube/v3/docs/videos/insert'],
+      ['YouTube: Termin (publishAt) und ungeprüfte Projekte', 'https://developers.google.com/youtube/v3/docs/videos'],
+      ['YouTube: Thumbnails, auch für Shorts', 'https://developers.google.com/youtube/v3/docs/thumbnails/set'],
+      ['Google: Anmeldung im Testmodus läuft nach 7 Tagen ab', 'https://developers.google.com/identity/protocols/oauth2'],
+      ['Instagram: Beiträge veröffentlichen', 'https://developers.facebook.com/docs/instagram-platform/content-publishing/'],
+      ['Instagram: was sich nachträglich ändern lässt', 'https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-media'],
+      ['TikTok: Überblick, Entwurf oder Direct Post, Prüfung', 'https://developers.tiktok.com/docs/en/content-posting-api-overview'],
+      ['TikTok: Direct Post (Felder, Titelbild)', 'https://developers.tiktok.com/doc/content-posting-api-reference-direct-post'],
+      ['TikTok: Regeln für die Veröffentlichen-Seite', 'https://developers.tiktok.com/doc/content-sharing-guidelines'],
+      ['ElevenLabs: Preise und Stimmklon', 'https://elevenlabs.io/pricing'],
+      ['Remotion: Lizenz', 'https://www.remotion.dev/docs/license/faq'],
+    ].map(([n, u]) => `<li><a href="${u}" target="_blank" rel="noopener">${esc(n)}</a></li>`).join('')}</ul></section>`;
+};
+
+/* ---------- Seitenleiste: Details, Texte ändern ---------- */
+function drawer(html) { const d = $('#drawer'); d.innerHTML = `<div class="drw-p" role="dialog" aria-modal="true">${html}</div>`; d.hidden = false; const f = $('input,textarea,select,button', d); if (f) f.focus(); }
+function closeDrawer() { const d = $('#drawer'); d.hidden = true; d.innerHTML = ''; }
+function openEdit(id) {
+  const v = S.videos.find(x => x.id === id); if (!v) return;
+  const m = S.meta[id] || (S.meta[id] = {});
+  v.pl.forEach(p => { if (!m[p]) m[p] = p === 'yt' ? {t: v.t, d: ''} : {t: v.t}; });
+  const live = v.st === 'live';
+  drawer(`<div class="drw-h"><div><span class="pill ${ST[v.st][1]}"><i></i>${ST[v.st][0]}</span><h2 style="margin-top:10px">${esc(v.t)}</h2><p class="mut" style="margin-top:4px">${v.at ? fmtDT(v.at) : ''}</p></div><button class="x" type="button" data-a="close" aria-label="Schließen">${ic('x')}</button></div>
+    ${v.pl.map(p => { const ro = live && p !== 'yt'; return `<div class="card" style="background:var(--p2);margin-bottom:12px"><div class="card-h" style="margin-bottom:10px"><span class="pl ${p}">${PL[p]}</span>${ro ? '<span class="pill st-w"><i></i>nur in der App änderbar</span>' : live ? '<span class="pill st-o"><i></i>änderbar</span>' : ''}</div>
+      ${p === 'yt' ? `<div class="fld"><label class="lbl" for="e-${p}-t">Titel</label><input id="e-${p}-t" type="text" data-f="meta.${id}.${p}.t" value="${esc(m[p].t)}"></div><div class="fld" style="margin:0"><label class="lbl" for="e-${p}-d">Beschreibung</label><textarea id="e-${p}-d" data-f="meta.${id}.${p}.d" rows="3">${esc(m[p].d || '')}</textarea></div>`
+        : `<div class="fld" style="margin:0"><label class="lbl" for="e-${p}-t">${p === 'ig' ? 'Caption' : 'Text'}</label><textarea id="e-${p}-t" data-f="meta.${id}.${p}.t" rows="3" ${ro ? 'readonly' : ''}>${esc(m[p].t)}</textarea></div>${ro ? `<p class="hint">${PS[p]} erlaubt keine Änderung per Schnittstelle. <a href="#archiv" data-a="fakeLink">In der App öffnen ↗</a></p>` : ''}`}</div>`; }).join('')}
+    <div class="row">${v.st === 'planned' ? `<button class="btn pri" type="button" data-a="saveEdit" data-v="${id}">${ic('check')}Speichern</button><button class="btn" type="button" data-a="pubNow" data-v="${id}">${ic('send')}Jetzt veröffentlichen</button><button class="btn dng" type="button" data-a="unplan" data-v="${id}">Zurückziehen</button>`
+      : live ? `<button class="btn pri" type="button" data-a="saveLive" data-v="${id}">${ic('check')}YouTube aktualisieren</button>` : `<button class="btn" type="button" data-a="close">Schließen</button>`}</div>
+    ${v.st === 'planned' ? `<p class="hint" style="margin-top:12px">Termin ändern: Datum und Zeit im Plan – bis zur Veröffentlichung ist alles offen.</p>` : ''}`);
+}
+function openVideo(id) {
+  const v = S.videos.find(x => x.id === id); if (!v) return;
+  if (v.st === 'planned' || v.st === 'live') return openEdit(id);
+  drawer(`<div class="drw-h"><div><span class="pill ${ST[v.st][1]}"><i></i>${ST[v.st][0]}</span><h2 style="margin-top:10px">${esc(v.t)}</h2><p class="mut" style="margin-top:4px">${esc(v.tpl)} · ${v.pl.map(p => PS[p]).join(', ')}</p></div><button class="x" type="button" data-a="close" aria-label="Schließen">${ic('x')}</button></div>
+    ${v.st === 'render' ? `<span class="bar"><i style="width:${v.prog}%"></i></span><p class="hint">${v.prog} % · Render-Helfer arbeitet · fertig in etwa 2 Minuten</p>` : ''}
+    ${v.st === 'script' ? `<p class="mut">Skript-Vorschläge liegen bereit – such dir einen aus.</p><div class="row" style="margin-top:14px"><a class="btn pri" href="#neu" data-a="close">${ic('spark')}Im Assistenten weitermachen</a></div>` : ''}
+    ${v.st === 'review' ? `${staticPhone(v, '200px')}<p class="mut" style="margin-top:12px;text-align:center">Version ${v.ver || 1} · ${v.dur || 30} s · wartet auf deine Freigabe</p><div class="row" style="margin-top:14px;justify-content:center"><button class="btn pri" type="button" data-a="approve" data-v="${v.id}">${ic('check')}Freigeben &amp; planen</button><button class="btn" type="button" data-a="fbOv" data-v="${v.id}">${ic('edit')}Feedback</button></div>` : ''}`);
+}
+function openApprove(id) {
+  const v = S.videos.find(x => x.id === id); if (!v) return;
+  drawer(`<div class="drw-h"><div><h2>Freigeben &amp; planen</h2><p class="mut" style="margin-top:4px">${esc(v.t)}</p></div><button class="x" type="button" data-a="close" aria-label="Schließen">${ic('x')}</button></div>
+    <div class="grid2"><div class="fld"><label class="lbl" for="ap-d">Datum</label><input id="ap-d" type="date" value="2027-01-07"></div><div class="fld"><label class="lbl" for="ap-t">Uhrzeit</label><input id="ap-t" type="time" value="17:30"></div></div>
+    <div class="row" style="margin-bottom:14px">${v.pl.map(p => `<span class="pl ${p}">${PS[p]}</span>`).join('')}</div>
+    <div class="note" style="margin-bottom:14px">${ic('hash')}<div>Titel, Captions und Hashtags hat Claude schon vorbereitet – du kannst sie im Plan noch ändern.</div></div>
+    <button class="btn pri" type="button" data-a="doApprove" data-v="${id}">${ic('send')}Freigeben &amp; planen</button>`);
+}
+function openFb(id) {
+  drawer(`<div class="drw-h"><div><h2>Feedback zur Version</h2><p class="mut" style="margin-top:4px">Das Studio übersetzt es in Änderungen am Schnitt.</p></div><button class="x" type="button" data-a="close" aria-label="Schließen">${ic('x')}</button></div>
+    <div class="fld"><label class="lbl" for="fb-ov">Was soll anders sein?</label><textarea id="fb-ov" rows="4" placeholder="z. B. Tipp 2 ist zu lang, Untertitel größer."></textarea></div>
+    <button class="btn pri" type="button" data-a="doFb" data-v="${id}">${ic('refresh')}Neue Version erstellen</button>`);
+}
+
+/* ---------- Rendern & Steuern ---------- */
+function render() {
+  const v = S.view;
+  $('#tabs').innerHTML = TABS.map(([id, n, i]) => `<a href="#${id}" class="${id === v ? 'on' : ''} ${id === 'konzept' ? 'cpt' : ''}" ${id === v ? 'aria-current="page"' : ''}>${ic(i)}${n}</a>`).join('');
+  $('#view').innerHTML = V[v]();
+  if (v === 'studio' && $('#pv-ov')) player('pv-ov', EDL2, {auto: true, loop: true});
+  if (v === 'neu' && S.w.step === 5 && S.w.rendered && !S.w.done) { const old = players['pv-w']; player('pv-w', S.w.vers[S.w.cur].edl, {auto: (old ? old.on : true) && !S.w.busy, subs: S.w.subs, t: old ? old.t : 0}); }
+}
+let tt = 0;
+function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2600); }
+const later = (ms, f) => setTimeout(f, RM ? 30 : ms);
+function setPath(path, val) { const ks = path.split('.'); let o = S; for (let i = 0; i < ks.length - 1; i++) o = o[ks[i]] = o[ks[i]] ?? {}; o[ks[ks.length - 1]] = val; }
+function initMeta() { const w = S.w; if (!w.meta) w.meta = {yt: {...ALT.yt[0]}, ig: {...ALT.ig[0]}, tt: {...ALT.tt[0]}}; }
+function runRender() {
+  const w = S.w, tok = w.rtoken = (w.rtoken || 0) + 1; w.rendered = false; w.rstep = 0; w.capBig = false; render();
+  const tick = () => {
+    if (S.w !== w || w.rtoken !== tok) return;
+    w.rstep++;
+    if (w.rstep < RSTEPS.length) { if (S.view === 'neu' && w.step === 5) render(); later(650, tick); return; }
+    w.rendered = true; w.vers = [{edl: autoEdl(curText(), w), chg: null}]; w.cur = 0; delete players['pv-w']; initMeta();
+    if (S.view === 'neu' && w.step >= 4) render(); toast('Version 1 ist fertig');
+  };
+  later(650, tick);
+}
+function newVersion() {
+  const w = S.w; if (w.busy) return;
+  const base = w.vers[w.cur].edl.map(x => ({...x})), at = w.fbAt ?? 9.3, chg = [], tags = w.fbTags, txt = w.fb.toLowerCase();
+  if (tags.includes('Schnitt zu spät') || /schnitt|früher|spät/.test(txt)) {
+    let i = base.findIndex(x => x.s > 0 && Math.abs(x.s - at) < 1.6); if (i < 1) i = Math.min(3, base.length - 1);
+    const old = base[i].s; base[i - 1].e = +(old - .4).toFixed(2); base[i].s = base[i - 1].e;
+    chg.push(`Schnitt bei ${fmtT(old)} um 0,4 s früher – die Stimme bleibt, wo sie ist`);
+  }
+  if (tags.includes('Andere Szene') || /szene|bild|clip/.test(txt)) {
+    let i = base.findIndex(x => at >= x.s && at < x.e); if (i < 0 || base[i].k === 'logo') i = Math.max(0, Math.min(5, base.length - 2));
+    const was = base[i].k; base[i].k = was === 'flyover' ? 'build' : 'flyover'; base[i].l = SLBL[base[i].k];
+    chg.push(`Einstellung ${i + 1}: ${SLBL[was]} ersetzt durch ${SLBL[base[i].k]}`);
+  }
+  if (tags.includes('Untertitel größer') || /untertitel|größer|lesbar/.test(txt)) { w.capBig = true; chg.push('Untertitel größer gesetzt'); }
+  if (tags.includes('Kürzer') || /kürzer|zu lang/.test(txt)) {
+    const l = base[base.length - 1], cut = Math.min(1.2, +(l.e - l.s - 1.2).toFixed(2));
+    if (cut > 0) { l.e = +(l.e - cut).toFixed(2); l.ve = Math.min(l.ve ?? l.e, l.e); chg.push(`Ende ${String(cut).replace('.', ',')} s kürzer – jetzt ${l.e.toFixed(1).replace('.', ',')} s`); }
+    else chg.push('Kürzer geht nur mit kürzerem Skript – im Schritt „Skript“ Text kürzen');
+  }
+  if (!chg.length) chg.push('Feedback eingearbeitet: Tempo leicht angepasst');
+  w.busy = 'ver'; render();
+  later(1800, () => { w.vers.push({edl: base, chg}); w.cur = w.vers.length - 1; w.busy = ''; w.fb = ''; w.fbTags = []; w.fbAt = null; delete players['pv-w']; if (S.view === 'neu') render(); toast(`Version ${w.vers.length} ist fertig`); });
+}
+function handleFiles(kind, files) {
+  const fl = [...files]; if (!fl.length) return;
+  const w = S.w;
+  if (kind === 'footage') {
+    fl.forEach((f, i) => { const id = 'n' + Date.now() + i; w.added.push({id, f: f.name, k: /winter|schnee/i.test(f.name) ? 'winter' : /menu|lobby/i.test(f.name) ? 'lobby' : /editor|map/i.test(f.name) ? 'editor' : 'combat', d: '…', tags: ['wird analysiert'], use: ''}); w.clips.push(id); });
+    render(); toast(fl.length === 1 ? 'Aufnahme wird analysiert' : `${fl.length} Aufnahmen werden analysiert`);
+    later(1500, () => { w.added.forEach(c => { if (c.d === '…') { c.d = '1:12'; c.tags = c.k === 'editor' ? ['Map-Editor', 'neu'] : c.k === 'winter' ? ['Gefecht', 'Winter'] : c.k === 'lobby' ? ['Menü'] : ['Gefecht', '6 Szenen']; } }); if (S.view === 'neu') render(); });
+  } else if (kind === 'voice') { toast(`„${fl[0].name}“ – Spracherkennung findet die Wort-Zeiten`); }
+  else if (kind === 'ref') {
+    w.busy = 'ref'; render();
+    later(1600, () => { const n = 'Referenz: ' + fl[0].name.replace(/\.[^.]+$/, '').slice(0, 24); w.refs.push({n}); w.styles.push(n); STYLES[n] = n; w.style = n; w.pace = 82; w.subs = 'word'; w.pos = 'mid'; w.zoom = 'viel'; w.busy = ''; if (S.view === 'neu') render(); });
+  } else if (kind === 'md') {
+    const f = fl[0];
+    f.text().then(t => { S.q.file = parseMd(t.slice(0, 20000), f.name); S.q.done = false; S.q.busy = ''; render(); }).catch(() => toast('Datei konnte nicht gelesen werden'));
+  }
+}
+
+const A = {
+  open: v => openVideo(v), edit: v => openEdit(v), close: () => closeDrawer(), approve: v => openApprove(v), fbOv: v => openFb(v),
+  doApprove: v => { const x = S.videos.find(y => y.id === v); const d = $('#ap-d').value || '2027-01-07', t = $('#ap-t').value || '17:30'; x.st = 'planned'; x.at = d + 'T' + t; closeDrawer(); render(); toast(`Geplant: ${fmtDT(x.at)}`); },
+  doFb: v => { const x = S.videos.find(y => y.id === v); closeDrawer(); x.st = 'render'; x.prog = 5; render(); toast('Neue Version wird erstellt'); later(2200, () => { x.st = 'review'; x.ver++; delete x.prog; render(); toast(`Version ${x.ver} wartet auf Freigabe`); }); },
+  saveEdit: () => { closeDrawer(); toast('Gespeichert – gilt bis zur Veröffentlichung'); },
+  saveLive: () => { closeDrawer(); toast('YouTube aktualisiert. Instagram/TikTok bitte in der App ändern.'); },
+  pubNow: v => { const x = S.videos.find(y => y.id === v); const n = new Date(); x.st = 'live'; x.at = `${n.getFullYear()}-${pad(n.getMonth() + 1)}-${pad(n.getDate())}T${pad(n.getHours())}:${pad(n.getMinutes())}`; closeDrawer(); render(); toast('Wird jetzt veröffentlicht (Dummy)'); },
+  unplan: v => { const x = S.videos.find(y => y.id === v); x.st = 'review'; x.ver = x.ver || 1; x.dur = x.dur || 30; delete x.at; closeDrawer(); render(); toast('Zurückgezogen – wartet wieder auf Freigabe'); },
+  fakeLink: (v, el, e) => { e.preventDefault(); toast('Dummy: führt zum Beitrag auf der Plattform'); },
+  toast: v => toast(v),
+  step: v => { const k = +v; if (S.w.done || (k > maxStep() && k !== S.w.step + 1)) return; S.w.step = k; if (k === 5 && !S.w.rendered && S.w.rstep === 0) { runRender(); return; } if (k === 6) initMeta(); render(); scrollTo({top: 0, behavior: RM ? 'auto' : 'smooth'}); },
+  topic: v => { S.w.topic = v; S.w.dup = null; S.w.dupOk = false; render(); },
+  tpl: v => { S.w.tpl = v; render(); }, len: v => { S.w.len = +v; render(); },
+  toScripts: () => { const w = S.w; w.dup = null; const d = similar(w.topic); if (d.length && !w.dupOk) { w.busy = 'script'; render(); later(700, () => { w.busy = ''; w.dup = d.slice(0, 2); render(); }); return; } w.busy = 'script'; render(); later(1300, () => { w.busy = ''; w.gen = true; w.step = 2; render(); }); },
+  dupOk: () => { const w = S.w; w.dupOk = true; w.busy = 'script'; render(); later(1200, () => { w.busy = ''; w.gen = true; w.step = 2; render(); }); },
+  dupNo: () => { const w = S.w; w.dup = null; w.topic = ''; render(); toast('Thema verworfen'); },
+  regen: () => { const w = S.w; w.busy = 'regen'; w.vsel = -1; w.edit = -1; render(); later(1300, () => { w.busy = ''; w.set = w.set ? 0 : 1; render(); }); },
+  pick: v => { const w = S.w; if (w.vsel === +v) return; w.vsel = +v; w.rendered = false; w.rstep = 0; w.rtoken++; w.vers = []; delete players['pv-w']; render(); },
+  editTxt: v => { S.w.edit = S.w.edit === +v ? -1 : +v; render(); },
+  clip: v => { const c = S.w.clips, i = c.indexOf(v); if (i > -1) c.splice(i, 1); else c.push(v); render(); },
+  voice: v => { S.w.voice = v; S.w.ai = v === 'clone'; render(); }, wave: () => { S.w.wave = !S.w.wave; render(); },
+  style: v => { const w = S.w; w.style = v; if (v === 'calm') Object.assign(w, {pace: 30, subs: 'line', zoom: 'wenig'}); if (v === 'hype') Object.assign(w, {pace: 90, subs: 'word', zoom: 'viel'}); if (v === 'std') Object.assign(w, {pace: 62, subs: 'word', zoom: 'mittel', pos: 'low'}); render(); },
+  subs: v => { S.w.subs = v; render(); }, pos: v => { S.w.pos = v; render(); }, zoom: v => { S.w.zoom = v; render(); },
+  render: () => { S.w.step = 5; runRender(); scrollTo({top: 0, behavior: RM ? 'auto' : 'smooth'}); },
+  ver: v => { S.w.cur = +v; delete players['pv-w']; render(); },
+  seek: v => { const p = players['pv-w']; if (p) p.seek(+v + .05); },
+  fbTag: v => { const t = S.w.fbTags, i = t.indexOf(v); if (i > -1) t.splice(i, 1); else t.push(v); render(); },
+  fbAt: () => { const p = players['pv-w']; S.w.fbAt = p ? +p.t.toFixed(1) : 0; render(); },
+  newVer: () => newVersion(),
+  thumbs: () => { S.w.tset = S.w.tset ? 0 : 1; S.w.thumb = 0; render(); }, thumb: v => { S.w.thumb = +v; render(); },
+  ptab: v => { S.w.ptab = v; render(); },
+  altMeta: () => { const w = S.w, p = w.ptab; w.alt[p] = (w.alt[p] + 1) % ALT[p].length; w.meta[p] = {...ALT[p][w.alt[p]]}; render(); toast('Neuer Vorschlag von Claude'); },
+  when: v => { S.w.when = v; render(); }, slot: v => { const [d, t] = v.split('|'); S.w.date = d; S.w.time = t; render(); },
+  publish: () => { const w = S.w, sel = Object.keys(w.pl).filter(p => w.pl[p]); if (w.pl.tt && !w.ttPriv) return; const n = new Date(); const at = w.when === 'plan' ? `${w.date}T${w.time}` : `${n.getFullYear()}-${pad(n.getMonth() + 1)}-${pad(n.getDate())}T${pad(n.getHours())}:${pad(n.getMinutes())}`; const id = 'w' + Date.now(); w.title = w.pl.yt ? w.meta.yt.t : 'Neuer Map-Editor: Bau deine eigene Front'; S.videos.push({id, t: w.title, tpl: TPL.find(t => t.id === w.tpl).n, st: w.when === 'plan' ? 'planned' : 'live', at, pl: sel, topic: w.topic}); S.meta[id] = JSON.parse(JSON.stringify(w.meta)); w.done = true; render(); toast(w.when === 'plan' ? 'Freigegeben und geplant' : 'Freigegeben'); },
+  again: () => { S.w = W0(); S.w.topic = ''; render(); },
+  sampleMd: () => { S.q.file = parseMd(SAMPLE_MD, 'devlog-15-map-editor.md'); S.q.done = false; S.q.busy = ''; render(); },
+  qVoice: v => { S.q.voice = v; render(); },
+  qGo: () => { const q = S.q; q.busy = 'go'; q.step = 0; render(); const tick = () => { if (S.q !== q) return; q.step++; if (q.step < RSTEPS.length) { if (S.view === 'schnell') render(); later(550, tick); } else { q.busy = ''; q.done = true; S.videos.push({id: 'q' + Date.now(), t: q.file.title, tpl: TPL.find(t => t.id === q.file.tpl).n, st: 'review', ver: 1, dur: Math.min(60, q.file.secs + 4), pl: ['yt', 'ig', 'tt']}); if (S.view === 'schnell') render(); toast('Fertig – wartet auf deine Freigabe'); } }; later(550, tick); },
+  conn: v => { S.set.conn[v] = !S.set.conn[v]; render(); toast(S.set.conn[v] ? `${PS[v]} verbunden (Dummy – echt per Anmeldung bei ${PS[v]})` : `${PS[v]} getrennt`); },
+  ai: v => { S.set.ai = v; render(); }, worker: v => { S.set.worker = v; render(); },
+  cModel: v => { S.calc.model = v; render(); }, cRegen: v => { S.calc.regen = +v; render(); }, cFb: v => { S.calc.fb = +v; render(); }, cVoice: v => { S.calc.voice = v; render(); }, cWorker: v => { S.calc.worker = v; render(); },
+  jump: (v, el, e) => { e.preventDefault(); const t = $('#' + v); if (t) t.scrollIntoView({behavior: RM ? 'auto' : 'smooth', block: 'start'}); },
+  copy: () => { const t = $('#edl').textContent; if (!navigator.clipboard) { toast('Bitte markieren und kopieren'); return; } navigator.clipboard.writeText(t).then(() => toast('Kopiert'), () => toast('Kopieren nicht erlaubt – bitte markieren')); },
+  qa: (v, el) => { S.checks[v] = el.checked; },
+};
+
+D.addEventListener('click', e => {
+  const a = e.target.closest('[data-a]'); if (!a || a.disabled) return;
+  const f = A[a.dataset.a]; if (!f) return;
+  if (a.tagName === 'BUTTON' || a.getAttribute('role') === 'button' || a.dataset.a === 'jump' || a.dataset.a === 'fakeLink') { if (a.dataset.a !== 'qa') e.preventDefault(); }
+  if (a.dataset.a === 'close' && a.tagName === 'A') { e.preventDefault(); const h = a.getAttribute('href'); closeDrawer(); location.hash = h; return; }
+  f(a.dataset.v, a, e);
+});
+D.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('#drawer').hidden) closeDrawer();
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role=button][data-a]')) { e.preventDefault(); e.target.click(); }
+});
+$('#drawer').addEventListener('click', e => { if (e.target.id === 'drawer') closeDrawer(); });
+const onField = e => {
+  const el = e.target, path = el.dataset?.f; if (!path) return;
+  const val = el.type === 'checkbox' ? el.checked : el.type === 'range' || el.type === 'number' ? +el.value : el.value;
+  setPath(path, val);
+  if (el.type === 'range') { if (path === 'calc.n') { const l = $('#c-n-l'), o = $('#calc-out'); if (l) l.textContent = val; if (o) o.innerHTML = calcOut(); } if (path === 'w.pace') { const l = $('#pace-l'); if (l) l.textContent = paceTxt(); } return; }
+  const live = path.startsWith('w.meta.'), w = S.w;
+  if (live) { const p = path.split('.')[2], c = $('[data-cnt="t"]'), mx = p === 'yt' ? 100 : 2200; if (c && path.endsWith('.t')) { c.textContent = `${el.value.length}/${mx === 100 ? '100' : '2.200'}`; c.classList.toggle('over', el.value.length > mx); } const sb = $('#seo'); if (sb) sb.innerHTML = seoHTML(p); return; }
+  if (path === 'chk') { $('#chkr').innerHTML = chkHTML(el.value.trim() ? similar(el.value) : null); return; }
+  if (path === 'w.topic') { w.dup = null; w.dupOk = false; const b = $('[data-a="toScripts"]'); if (b) b.disabled = !el.value.trim(); return; }
+  if (/^w\.(note|fb|texts|game|goal|music|date|time|look)/.test(path)) return;
+  if (e.type === 'change') render();
+};
+D.addEventListener('input', e => { if (e.target.type === 'range' || e.target.matches('[data-f^="w.meta"],[data-f="chk"],[data-f="w.topic"],textarea,input[type=text],input[type=number]')) onField(e); });
+D.addEventListener('change', e => { if (!(e.target.type === 'range' || e.target.matches('textarea,input[type=text]'))) onField(e); if (e.target.matches('[data-file]')) { handleFiles(e.target.dataset.file, e.target.files); e.target.value = ''; } });
+D.addEventListener('dragover', e => { e.preventDefault(); const z = e.target.closest('[data-drop]'); if (z) z.classList.add('over'); });
+D.addEventListener('dragleave', e => { const z = e.target.closest('[data-drop]'); if (z) z.classList.remove('over'); });
+D.addEventListener('drop', e => { e.preventDefault(); const z = e.target.closest('[data-drop]'); if (!z) return; z.classList.remove('over'); handleFiles(z.dataset.drop, e.dataTransfer.files); });
+
+const VIEWS = TABS.map(t => t[0]);
+const route = () => { const h = location.hash.slice(1); S.view = VIEWS.includes(h) ? h : 'studio'; closeDrawer(); render(); };
+addEventListener('hashchange', () => { route(); scrollTo({top: 0}); });
+window.claude?.hot?.snapshot?.(() => ({S}));
+const start = d => { if (d && d.S && d.S.videos) { S = Object.assign(S0(), d.S); S.w.busy = ''; S.q.busy = ''; if (!S.w.rendered) S.w.rstep = 0; } route(); };
+if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
